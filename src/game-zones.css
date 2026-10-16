@@ -1,0 +1,121 @@
+/* Both players stay next to their side of the board; shared zones form a rail. */
+.gallery-play-board,.board-viewport{container:play-area / inline-size}
+.game-table{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:'top' 'board' 'bottom';gap:12px;min-width:0;width:100%;align-items:center}
+.game-table.with-shared-zone{grid-template-columns:minmax(0,1fr) 126px;grid-template-areas:'top .' 'board shared' 'bottom .';column-gap:18px}
+.game-table-top{grid-area:top}.game-table-bottom{grid-area:bottom}.game-table-shared{grid-area:shared}
+.game-table-top,.game-table-bottom,.game-table-shared{display:grid;gap:10px;min-width:0}
+.game-table-board{grid-area:board;min-width:0}.game-table-board>.board-frame{width:100%;margin:0}
+.game-zone{--card-ink:var(--accent);min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:var(--surface)}
+.game-zone.white{--card-ink:var(--zone-white)}.game-zone.black{--card-ink:var(--zone-black)}
+.game-zone.active{border-color:color-mix(in srgb,var(--card-ink) 36%,var(--line))}
+.game-zone-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.game-zone-heading h3{font-size:11px;font-weight:600;color:var(--text-primary);overflow-wrap:anywhere}
+.game-zone-heading>span{font-size:9px;color:var(--card-ink);white-space:nowrap}
+.game-zone-description{font-size:10px;line-height:1.6;color:var(--text-secondary);margin-bottom:9px;overflow-wrap:anywhere}
+.game-zone-items{display:flex;justify-content:safe center;gap:8px;overflow-x:auto;padding:2px 1px 4px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.game-zone-empty{font-size:11px;color:var(--text-secondary);padding:12px 0;min-height:40px}
+.game-zone .zone-item{--card-ink:inherit;flex:0 0 142px;padding:9px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 9px;align-items:center;align-content:start;text-align:left;border-radius:6px}
+.game-zone .zone-item.with-diagram{grid-template-rows:1fr auto}
+.game-zone .rule-card-heading{min-width:0;align-self:center}
+.game-zone .rule-card-heading strong{font-size:20px;overflow-wrap:anywhere}
+.game-zone .rule-card-heading small{font-size:9px;overflow-wrap:anywhere}
+.game-zone .zone-item .rule-card-grid{width:54px;max-width:none;margin:0;grid-column:2;grid-row:1}
+.game-zone .zone-item .rule-card-footer{grid-column:1/-1;font-size:9px;min-height:13px;max-width:none;flex-wrap:nowrap;justify-content:space-between}
+.game-zone .rule-card-stamp.white{background:var(--zone-white)}.game-zone .rule-card-stamp.black{background:var(--zone-black)}
+.game-zone .zone-item.shared .rule-card-heading{flex:initial}
+.zone-item-symbol{font-size:27px;line-height:1.2;text-align:center;color:var(--card-ink)}
+.zone-item-description{grid-column:1/-1;font-size:10px;line-height:1.6;color:var(--text-secondary);overflow-wrap:anywhere;white-space:pre-line}
+.zone-item-count{font-size:11px;font-variant-numeric:tabular-nums;margin-left:auto;color:var(--text-primary)}
+.game-zone button.zone-item:disabled{opacity:.65}
+.game-table-shared .game-zone{padding:10px}
+.game-table-shared .game-zone-items{flex-direction:column;max-height:320px;overflow-y:auto;overflow-x:hidden}
+.game-table-shared .zone-item{flex:0 0 auto;grid-template-columns:1fr;justify-items:center;text-align:center}
+.game-table-shared .zone-item .rule-card-grid{grid-column:1;grid-row:auto;width:64px;margin:6px auto}
+.game-table-shared .rule-card-footer{width:100%}
+html[data-theme=dark] .game-zone.white{--card-ink:color-mix(in srgb,var(--zone-white) 58%,#ffffff)}
+html[data-theme=dark] .game-zone.black{--card-ink:color-mix(in srgb,var(--zone-black) 58%,#ffffff)}
+html[data-theme=dark] .game-zone .zone-item{--card-ink:inherit}
+.gallery-play-board.has-game-zones>.custom-rule-panel{font-size:11px;line-height:1.7;margin:14px 0 0;padding:10px 13px}
+.gallery-play-board.has-game-zones>.custom-rule-panel p{margin-bottom:0}
+.gallery-play-board.has-game-zones>.custom-rule-panel .rule-actions:not(:empty){margin-top:10px}
+.gallery-play-board.has-game-zones .gallery-play-toolbar{margin-top:14px}
+@media(min-width:721px){.gallery-play-board.has-game-zones .game-table{max-width:clamp(440px,calc(100dvh - 460px),640px);margin-inline:auto}.gallery-play-board.has-game-zones .gallery-turn{margin:8px 0 14px}}
+@container play-area (max-width:560px){
+  .game-table.with-shared-zone{grid-template-columns:minmax(0,1fr);grid-template-areas:'top' 'board' 'shared' 'bottom';gap:10px}
+  .game-zone{padding:9px 10px}
+  .game-table-shared .game-zone-items{flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:none}
+  .game-table-shared .game-zone{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:0 10px;align-items:center}
+  .game-table-shared .game-zone-heading{grid-column:1;grid-row:1;margin:0}
+  .game-table-shared .game-zone-description{grid-column:1;grid-row:2;align-self:start}
+  .game-table-shared .game-zone-items{grid-column:2;grid-row:1/3}
+  .game-table-shared .zone-item{flex:0 0 142px;grid-template-columns:minmax(0,1fr) auto;justify-items:stretch;text-align:left}
+  .game-table-shared .zone-item .rule-card-grid{grid-column:2;grid-row:1;width:54px;margin:0}
+  .game-table-shared .game-zone-description{margin-bottom:5px}
+}
+@media(max-width:720px){.game-table{gap:10px}.game-zone .zone-item{flex-basis:140px}.game-zone-heading{margin-bottom:6px}}
+
+/* Piece reserves use the board's own renderer, with compact quantity badges. */
+.game-zone-items.piece-items{gap:4px;padding:3px 1px 6px}
+.game-zone .zone-item.with-piece{position:relative;display:flex;flex-direction:column;flex:1 0 42px;max-width:68px;padding:5px 1px 9px;gap:0;align-items:center;border-color:transparent;background:transparent}
+.game-zone .zone-item.with-piece>.rule-card-heading{display:none}
+.zone-item-piece{display:flex;align-items:center;justify-content:center;container-type:inline-size;width:100%;max-width:60px;aspect-ratio:1;min-height:40px}
+.game-zone .zone-item.with-piece>.rule-card-footer{position:absolute;right:0;bottom:0;min-height:0;width:auto}
+.game-zone .with-piece .zone-item-count{min-width:24px;padding:2px 4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:10px;line-height:1.3;text-align:center}
+.game-zone .zone-item.with-piece.selected{border-color:var(--card-ink);background:color-mix(in srgb,var(--card-ink) 8%,var(--surface))}
+.game-zone .zone-item.with-piece.selected .zone-item-count{background:var(--card-ink);border-color:var(--card-ink);color:var(--surface)}
+.game-zone .zone-item.with-piece.depleted{opacity:.35}
+
+/* OpenDesign Local Codex: ink-blue augment cards, metal frames and hex emblems.
+   Opt-in semantics keep existing reserves and downloaded card projects intact. */
+.game-zone:has([data-skill-type]){--skill-card:oklch(24% .032 255);--skill-hover:oklch(18% .032 255);--skill-text:oklch(96% .012 85);--skill-muted:oklch(78% .018 250);--skill-line:oklch(50% .045 80);--skill-metal:oklch(75% .075 80);--skill-metal-soft:oklch(87% .048 85)}
+.game-zone [data-skill-type=instant]{--skill-type-color:oklch(82% .07 220)}
+.game-zone [data-skill-type=trick]{--skill-type-color:oklch(83% .09 65)}
+.game-zone [data-skill-type=persistent]{--skill-type-color:oklch(83% .065 155)}
+.game-zone .zone-item[data-skill-type]{position:relative;background:var(--skill-card);color:var(--skill-text);border:1px solid var(--skill-line);box-shadow:none;scroll-snap-align:start;transition:background .15s,border-color .15s,transform .15s}
+.game-zone .zone-item[data-skill-type] .rule-card-heading strong{font-family:'Songti SC','STSong','SimSun',serif;color:var(--skill-text);line-height:1.4;letter-spacing:0}
+.game-zone .zone-item[data-skill-type] .rule-card-heading small{color:var(--skill-muted)}
+.game-zone .zone-item[data-skill-type] .zone-item-description{color:var(--skill-text);font-size:12px;line-height:1.8;letter-spacing:0;text-wrap:pretty}
+.game-zone .zone-item[data-skill-type] .rule-card-footer{color:var(--skill-metal-soft);font-size:11px;line-height:1.6;border-top:1px solid color-mix(in srgb,var(--skill-metal) 27%,transparent);padding-top:8px}
+.game-zone button.zone-item[data-skill-type]:enabled:hover{border-color:var(--skill-metal-soft);background:var(--skill-hover)}
+.game-zone .zone-item[data-skill-type].selected{border-color:var(--skill-metal-soft);box-shadow:inset 0 0 0 1px var(--skill-metal-soft)}
+.game-zone button.zone-item[data-skill-type]:focus-visible,.game-zone[data-zone-kind=hand] .game-zone-items:focus-visible{outline:3px solid var(--text-primary);outline-offset:3px}
+.zone-skill-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.zone-skill-emblem{display:block;width:42px;height:47px;color:var(--skill-metal);flex-shrink:0;pointer-events:none}
+.zone-skill-type{display:flex;align-items:center;gap:5px;color:var(--skill-type-color);font-size:11px;line-height:1.5;white-space:nowrap}
+.zone-skill-type::before{content:'';width:4px;height:4px;background:currentColor;transform:rotate(45deg)}
+.game-zone[data-zone-kind=hand] .game-zone-heading h3{font-size:12px}
+.game-zone[data-zone-kind=hand] .game-zone-items{justify-content:flex-start;scroll-snap-type:x proximity;padding:5px 4px 7px}
+.game-zone[data-zone-kind=hand] .zone-item[data-skill-type]{flex-basis:205px;grid-template-columns:34px minmax(0,1fr);gap:3px 10px;padding:12px;align-items:start}
+.game-zone[data-zone-kind=hand] .zone-skill-top{display:contents}
+.game-zone[data-zone-kind=hand] .zone-skill-emblem{width:34px;height:38px;grid-column:1;grid-row:1/3}
+.game-zone[data-zone-kind=hand] .zone-skill-type{grid-column:2;grid-row:2}
+.game-zone[data-zone-kind=hand] .zone-item[data-skill-type] .rule-card-heading{grid-column:2;grid-row:1;align-self:start}
+.game-zone[data-zone-kind=hand] .zone-item[data-skill-type] .rule-card-heading strong{font-size:16px}
+.game-zone[data-zone-kind=hand] .zone-item-description{margin:7px 0}
+.game-zone[data-zone-kind=offer]{container:skill-offer / inline-size;border-color:color-mix(in srgb,var(--card-ink) 30%,var(--line));padding:14px}
+.game-zone[data-zone-kind=offer] .game-zone-heading h3{font-family:'Songti SC','STSong','SimSun',serif;font-size:20px}
+.game-zone[data-zone-kind=offer] .game-zone-description{font-size:11px;line-height:1.8}
+.game-zone[data-zone-kind=offer] .game-zone-items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;overflow:visible;padding:5px 0}
+.game-zone[data-zone-kind=offer] .zone-item{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-height:240px;padding:16px 13px 12px;border-color:var(--skill-metal);border-radius:8px;box-shadow:inset 0 0 0 3px var(--skill-card),inset 0 0 0 4px color-mix(in srgb,var(--skill-metal) 18%,transparent)}
+.game-zone[data-zone-kind=offer] .zone-item::before,.game-zone[data-zone-kind=offer] .zone-item::after{content:'';position:absolute;width:12px;height:12px;border-color:var(--skill-metal-soft);border-style:solid;pointer-events:none}
+.game-zone[data-zone-kind=offer] .zone-item::before{left:5px;top:5px;border-width:1px 0 0 1px}
+.game-zone[data-zone-kind=offer] .zone-item::after{right:5px;bottom:5px;border-width:0 1px 1px 0}
+.game-zone[data-zone-kind=offer] .zone-item .rule-card-heading{align-self:stretch}
+.game-zone[data-zone-kind=offer] .zone-item .rule-card-heading strong{font-size:21px}
+.game-zone[data-zone-kind=offer] .zone-item-description{flex:1;margin-bottom:4px}
+.game-zone[data-zone-kind=offer] button.zone-item:enabled:hover{transform:translateY(-3px);box-shadow:0 7px 16px #18232f1a,inset 0 0 0 3px var(--skill-hover),inset 0 0 0 4px color-mix(in srgb,var(--skill-metal) 42%,transparent)}
+.gallery-play-board.has-game-zones .game-table.with-skill-zones{max-width:640px}
+.gallery-play-board .game-table.with-skill-zones .game-table-board{width:100%;max-width:480px;margin-inline:auto}
+.canvas .board-stage:has(.with-skill-zones){width:calc(min(100cqi - 8px,640px) * var(--board-zoom,1))}
+.canvas .with-skill-zones .game-table-board{width:100%;max-width:calc(480px * var(--board-zoom,1));margin-inline:auto}
+@container skill-offer (max-width:440px){
+  .game-zone[data-zone-kind=offer] .game-zone-items{grid-template-columns:minmax(0,1fr);gap:9px}
+  .game-zone[data-zone-kind=offer] .zone-item{display:grid;grid-template-columns:46px minmax(0,1fr);gap:4px 12px;padding:15px;min-height:0;align-items:start}
+  .game-zone[data-zone-kind=offer] .zone-skill-top{grid-column:1;grid-row:1/4;flex-direction:column;justify-content:flex-start;gap:8px;margin-top:2px}
+  .game-zone[data-zone-kind=offer] .zone-item .rule-card-heading{grid-column:2;grid-row:1}
+  .game-zone[data-zone-kind=offer] .zone-item .rule-card-heading strong{font-size:20px}
+  .game-zone[data-zone-kind=offer] .zone-item-description{grid-column:2;grid-row:2;font-size:13px;line-height:1.75;margin:2px 0 4px}
+  .game-zone[data-zone-kind=offer] .zone-item .rule-card-footer{grid-column:2;grid-row:3;padding-top:6px}
+  .game-zone[data-zone-kind=offer] button.zone-item:enabled:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){.game-zone .zone-item[data-skill-type]{transition:none}.game-zone button.zone-item[data-skill-type]:enabled:hover{transform:none}}

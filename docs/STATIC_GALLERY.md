@@ -59,13 +59,13 @@ public/gallery/
 
 足球棋和角斗棋由本站作者 xuyinjie 原创，资料在 `scripts/original-games.mjs`，根据作者的 `chess-room` 实现移植。足球棋使用 15 × 23 球场，支持角色差异化移动、持球、邻格抢球、传射、蓄力折线球和日字连跳。作者确认带球入门同样获胜；球员可走到底线两侧格，足球不能直接踢入这些格。角斗棋使用 3 × 3 空盘，每方十六枚储备、最多同时上场三子；作者确认禁中心只限全局第一手，将可留在储备，将、兵和士可按专属走法吃子。完整玩法见各作品详情。
 
-两款原创作品使用通用 `choices` 操作选项和 `markers` 棋子标记，状态随走子保存在 `data`，支持悔棋、重做、人机对弈与复制改编。足球场标线由 `football-pitch` 区域标签启用，保存在项目中；标线不会对其他作品生效。
+两款原创作品使用通用规则界面，状态随走子保存在 `data`，支持悔棋、重做、人机对弈与复制改编。足球棋使用 `choices` 操作选项和 `markers` 棋子标记；角斗棋使用 `zones` 棋子储备区，在棋盘上下展示与场上相同的圆棋及剩余数量，点击后可上场，满三子或数量为零时禁用。足球场标线由 `football-pitch` 区域标签启用，保存在项目中；标线不会对其他作品生效。
 
 迷你永恒棋支持双方在六个指定起始格内交换车、马、炮后确认布阵；红方先走。吃有色棋子后由行动方将其放回所属半场，放回后才换手；吃河中石则永久移除。守护者保护与每方一名的限制适用于移动和放回。电脑采用预设布阵，其后使用本地搜索。
 
 震棋使用参考实现的 10 × 10 棋盘，黑先白后，八方向同时击退，受阻不动、出界移除。按参考实现先判断落子是否连四，否则击退后检查双方；双方同时连四为和棋。
 
-形意棋采用基础版 5 × 5 棋盘，每方一位师父、四位弟子。进入试玩后抽取五张招式，待换卡的印记决定先手；走子后将所用卡与待换卡交换。招式图示与棋盘方向一致，编辑器翻转棋盘时也会翻转图示；无合法走法时停着换牌，擒师或师父进入敌方庙门获胜。招式选择不写入棋谱，卡牌状态随走子快照保存，支持悔棋与重做。随机性仅用于开局发牌，正式对局为确定性的完全信息搜索。
+形意棋采用基础版 5 × 5 棋盘，每方一位师父、四位弟子。进入试玩后抽取五张招式，待换卡的印记决定先手；走子后将所用卡与待换卡交换。双方手牌和待换卡使用通用 `zones` 接口，分别放在棋盘上下及公共区；其他作品也可用此接口展示普通卡牌、带数量的备用棋子、牌堆和弃牌区，见 [规则界面协议](DEVELOPMENT.md)。招式图示与棋盘方向一致，编辑器翻转棋盘时也会翻转图示；无合法走法时停着换牌，擒师或师父进入敌方庙门获胜。招式选择不写入棋谱，卡牌状态随走子快照保存，支持悔棋与重做。随机性仅用于开局发牌，正式对局为确定性的完全信息搜索。
 
 石头剪刀布棋（Intransitive / RPS2）由 webgoatguy 设计，依据视频所附 Meaf 试玩网站核对规则，资料在 `scripts/intransitive-game.mjs`。采用 9 × 9 固定阵型，双方各有 3 石、4 布、3 剪，蓝方先手。八向一步、相克吃子，攻入对角敌方基地、全歼或困毙获胜；沿用参考网站电脑对弈版连续 200 手未吃子和棋的规则。计数保存在 `data.quietPlies`，随悔棋和重做恢复。
 
@@ -100,6 +100,7 @@ npm run preview -- --base=/chess-editor/ --port 4174
 ```sh
 node scripts/test-gallery-browser.mjs
 node scripts/test-onitama-browser.mjs
+node scripts/test-game-zones-browser.mjs
 node scripts/test-original-games-browser.mjs
 node scripts/test-intransitive-browser.mjs
 ```
@@ -110,6 +111,7 @@ node scripts/test-intransitive-browser.mjs
 $env:GALLERY_TEST_URL='http://127.0.0.1:4174/chess-editor/'
 node scripts/test-gallery-browser.mjs
 node scripts/test-onitama-browser.mjs
+node scripts/test-game-zones-browser.mjs
 node scripts/test-original-games-browser.mjs
 node scripts/test-intransitive-browser.mjs
 ```
