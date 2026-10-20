@@ -27,6 +27,7 @@ export function galleryCover(project: Project): string {
   lines.push('<g transform="scale(.44)">');
   if (pattern === 'xiangqi') lines.push(`<rect x="50" y="450" width="800" height="100" fill="${river}" fill-opacity=".45"/><rect x="50" y="450" width="800" height="100" fill="url(#river-waves)" opacity=".4"/><g fill="${theme.text}" fill-opacity=".065"><rect x="350" y="50" width="200" height="200"/><rect x="350" y="750" width="200" height="200"/></g>`);
   for (const region of ['grid', 'cells', 'xiangqi', 'hex'].includes(pattern) ? project.regions : []) {
+    if (region.tag === 'board-void') continue;
     if (pattern === 'hex' && /^hex-edge-(top|bottom|left|right)$/.test(region.tag)) { lines.push(`<path d="${hexBoundaryPath(project.board,region.tag.slice(9))}" fill="none" stroke="${region.color}" stroke-width="8" stroke-linecap="round"/>`); continue; }
     const { fill, outline } = regionGeometry(region.cells, rows, cols, false, pattern, project.board.hexLayout), kind = terrainKind(region);
     lines.push(`<path d="${fill}" fill="${region.color}" fill-opacity="${kind === 'river' ? '.38' : '.14'}"/>`);
@@ -35,7 +36,7 @@ export function galleryCover(project: Project): string {
   }
   if (hasFootballPitch(project)) lines.push(`<path d="${footballPitchPath}" fill="none" stroke="#f3f6df" stroke-width="6"/>`);
   lines.push('</g>');
-  if (pattern === 'checker') for (const region of project.regions) for (const c of region.cells) lines.push(`<rect x="${c.col * unit + 2}" y="${c.row * unit + 2}" width="40" height="40" rx="5" fill="${region.color}" fill-opacity=".3"/>`);
+  if (pattern === 'checker') for (const region of project.regions.filter(r=>r.tag!=='board-void')) for (const c of region.cells) lines.push(`<rect x="${c.col * unit + 2}" y="${c.row * unit + 2}" width="40" height="40" rx="5" fill="${region.color}" fill-opacity=".3"/>`);
   if (['grid', 'xiangqi', 'cells'].includes(pattern)) {
     const cells = pattern === 'cells', start = cells ? 0 : unit / 2, endX = cols * unit - start, endY = rows * unit - start;
     lines.push(`<g stroke="${theme.text}" stroke-opacity=".45" fill="none">`);
@@ -48,6 +49,7 @@ export function galleryCover(project: Project): string {
     lines.push('</g>');
     if (pattern === 'xiangqi') lines.push(`<g fill="${theme.text}" font-family="${font}" font-size="18" text-anchor="middle" dominant-baseline="central"><text x="110" y="220">楚 河</text><text x="286" y="220">漢 界</text></g>`);
   }
+  for (const region of project.regions.filter(r=>r.tag==='board-void')) for (const c of region.cells) lines.push(`<rect x="${c.col*unit}" y="${c.row*unit}" width="${unit}" height="${unit}" fill="${region.color}"/>`);
   for (const piece of project.pieces) {
     const type = project.pieceTypes.find(p => p.id === piece.type)!;
     const center = cellCenter(project.board,piece);

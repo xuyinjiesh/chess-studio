@@ -199,3 +199,5 @@ server/relay.mjs    可选自托管 WebSocket 中继
 规则实现参照 [chess.js 文档](https://jhlywa.github.io/chess.js/)；WebRTC 通道参照 [PeerJS 文档](https://peerjs.com/client/getting-started)。
 
 六贯棋通过 `hex-edge-top/bottom/left/right` 区域标签标记整条目标边，颜色来自区域配置；标记跟随棋盘尺寸与翻转，SVG 封面同样保留。棋石支持 `ui.sideColors` 自定义颜色。
+
+异形方格棋盘可用 `board-void` 区域标记缺角，区域颜色作为遮罩，试玩时禁用这些格的点击；编辑模式仍可修改。SVG 封面也保留遮罩。此标签控制显示和点击，规则脚本仍需独立校验边界与拖放，三思棋提供了示例。
