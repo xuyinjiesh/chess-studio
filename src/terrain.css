@@ -101,3 +101,6 @@
 @container (max-width: 40px) { .piece-grain,.stone-texture { display: none; } .letter-piece::before { border-width: .7px; box-shadow: none; } }
 @container (max-width: 28px) { .letter-piece::after { display: none; } .piece-glyph { text-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .letter-piece { transition: none; } }
+.board .cell.board-void { background: var(--void-color, var(--frame-a)); opacity: 1; box-shadow: none; z-index: 2; }
+.board.tool-play .cell.board-void { cursor: default; }
+.board .cell.board-void::before, .board .cell.board-void::after { display: none; }
