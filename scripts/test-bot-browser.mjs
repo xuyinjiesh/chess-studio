@@ -19,7 +19,12 @@ async function setup({ side = 'white', mode = 'human', difficulty = 'easy' } = {
   await page.getByRole('button', { name: '开始新的人机对局' }).click();
 }
 async function edit() { const button = page.getByRole('button', { name: '返回编辑', exact: true }); if (await button.isVisible()) await button.click(); }
-async function template(name) { await edit(); await page.locator('.template-item').filter({ hasText: name }).click(); }
+async function template(name) {
+  await edit();
+  await page.getByRole('button', { name: '项目', exact: true }).click();
+  await page.getByRole('button', { name: '模板库', exact: true }).click();
+  await page.getByRole('dialog', { name: '模板库' }).getByRole('button', { name: new RegExp(name) }).click();
+}
 async function noBotError() { await expect(page.locator('.bot-status [role="alert"]')).toHaveCount(0); }
 try {
   await page.goto(url);
@@ -50,7 +55,7 @@ try {
   await template('中国象棋'); await setup({ side: 'black' }); await expect(count).toHaveText('1', { timeout: 10000 }); await noBotError();
   console.log('PASS gomoku, reversi, tic tac toe and xiangqi');
 
-  await edit(); await page.getByRole('button', { name: /新建棋类项目/ }).click();
+  await template('空白画布');
   await setup({ side: 'black' }); await expect(count).toHaveText('1', { timeout: 10000 }); await noBotError();
   assert.equal(await page.locator('iframe').count(), 0, 'custom search sandbox must be removed');
   console.log('PASS bundled custom adapter and onMove sandbox');
