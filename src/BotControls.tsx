@@ -25,13 +25,13 @@ export function BotSetup({ project, options, onClose, onStart }: { project: Proj
 
 export function BotStatus({ options, thinking, paused, error, stats, onPause, onSettings, onManual }: {
   options: BotOptions; thinking: boolean; paused: boolean; error: string; stats: SearchResult | null;
-  onPause: () => void; onSettings: () => void; onManual: () => void;
+  onPause: () => void; onSettings?: () => void; onManual: () => void;
 }) {
   return <section className="bot-status" aria-label="本地 AI 对弈">
     <div className="bot-status-heading"><Monitor size={17}/><strong>{options.mode === 'watch' ? '电脑自我对弈' : '本地人机对弈'}</strong><span>{{ easy: '入门', normal: '标准', hard: '挑战' }[options.difficulty]}</span></div>
     <p role="status">{thinking ? <><LoaderCircle size={13} className="spin"/>电脑正在思考…</> : paused ? '电脑已暂停' : '电脑已就绪'}</p>
     {stats && <small>上次搜索 {stats.depth} 层 · {stats.nodes} 个局面 · {stats.elapsedMs} 毫秒</small>}
     {error && <p className="error-box" role="alert">{error}</p>}
-    <div className="bot-actions"><button className="button compact" onClick={onPause}>{paused ? <Play size={13}/> : <Square size={13}/>} {paused ? '继续 / 重试' : '暂停电脑'}</button><button className="text-button" onClick={onSettings}>对弈设置</button><button className="text-button" onClick={onManual}>改为双人操作</button></div>
+    <div className="bot-actions"><button className="button compact" onClick={onPause}>{paused ? <Play size={13}/> : <Square size={13}/>} {paused ? '继续 / 重试' : '暂停电脑'}</button>{onSettings&&<button className="text-button" onClick={onSettings}>对弈设置</button>}<button className="text-button" onClick={onManual}>改为双人操作</button></div>
   </section>;
 }

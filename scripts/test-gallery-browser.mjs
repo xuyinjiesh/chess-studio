@@ -85,6 +85,7 @@ try {
   const library=await page.evaluate(()=>JSON.parse(localStorage.getItem('qijing-library-v1'))); assert.deepEqual(library.find(p=>p.id===JSON.parse(original).id),JSON.parse(original));
   await page.getByRole('button',{name:'开始试玩',exact:true}).click(); await expect(panel).toBeVisible(); await cell(4,4).click(); await cell(4,5).click();
   await expect(cell(4,3)).toHaveAttribute('aria-label','d4 黑方棋石'); await page.getByRole('button',{name:'返回编辑',exact:true}).click();
+  await page.getByRole('button',{name:'项目',exact:true}).click();
   await page.getByRole('button',{name:'准备发布作品'}).click(); await page.getByLabel('作品标识',{exact:false}).fill('my-first-game'); await page.getByLabel('作者署名').fill('本地测试作者');
   await page.getByLabel('玩法说明').fill('黑先白后，落子击退周围八格棋子，连四获胜。');
   const releaseDownload=page.waitForEvent('download'); await page.getByRole('button',{name:'导出发布包'}).click(); const releaseFile=await releaseDownload;

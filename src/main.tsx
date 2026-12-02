@@ -8,4 +8,5 @@ import './terrain.css';
 import './hex-board.css';
 import './gallery.css';
 import './game-zones.css';
+import './workspace.css';
 createRoot(document.getElementById('root')!).render(<App/>);
