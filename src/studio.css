@@ -1,0 +1,213 @@
+/* The studio surround is independent of portable board and piece colours. */
+.studio {
+  --s-ink:#1f302b; --s-muted:#64756f; --s-line:#dfe6e2; --s-panel:#fff;
+  --s-soft:#f4f7f6; --s-accent:#13765e; --s-tint:#e3f3ec;
+  --s-canvas:#f3f6f5; --s-dot:#d6dfdb;
+  --s-shadow:0 3px 10px #1234260a,0 1px 2px #1234260a;
+  --text-primary:var(--s-ink); --text-secondary:var(--s-muted);
+  --line:var(--s-line); --surface:var(--s-panel); --surface-raised:var(--s-soft);
+  --workspace-muted:var(--s-muted);
+  font-family:Inter,'Segoe UI','Microsoft YaHei UI','PingFang SC',sans-serif;
+}
+html[data-theme=dark] .studio {
+  --s-ink:#e1eee8; --s-muted:#a7bbb1; --s-line:#364740; --s-panel:#1b2622;
+  --s-soft:#263530; --s-accent:#7ddcbb; --s-tint:#234739;
+  --s-canvas:#131d1a; --s-dot:#2c3c35;
+}
+.studio .app-header {gap:20px;padding:0 20px;flex-basis:62px}
+.studio .brand {letter-spacing:.03em;font-weight:700}
+.studio .brand-icon {background:#116c55;border-radius:9px;padding:1px;display:grid;place-items:center}
+.studio .brand-icon .studio-chess {width:96%;height:96%;stroke:#f8fff9;filter:none}
+.studio .brand-icon path {stroke:#f8fff9}
+.studio .brand-icon path:nth-child(2),.studio .brand-icon path:nth-child(3) {stroke:#116c55}
+.studio .project-heading {gap:12px;align-self:center;border-left:1px solid var(--line);padding-left:20px}
+.project-picker,.gallery-link,.toolbox button,.studio-menu button {
+  border:0;background:transparent;display:flex;align-items:center;gap:8px;
+  padding:6px;border-radius:7px;font-size:13px;white-space:nowrap;
+}
+.project-picker {font-weight:600;max-width:25vw}
+.project-picker strong,.bank-grid button>span:last-child {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.studio .project-menu {min-width:0}
+.studio .header-end {gap:12px}
+.gallery-link {color:var(--s-muted)}
+.studio .project-actions {align-self:center;padding-left:20px;border-left:1px solid var(--line)}
+.studio .project-actions .button {min-height:34px;padding:8px 13px;font-weight:550;white-space:nowrap;border-radius:8px}
+.studio .project-actions .primary {background:#13765e;border-color:#13765e;color:white;padding-inline:17px}
+.studio .project-actions .primary svg {fill:currentColor}
+.studio .status-dot,.canvas-hint i {display:inline-block;width:6px;height:6px;border-radius:50%;background:#38a77e}
+.studio .save-status.error .status-dot {background:#db644e}
+.studio-menu {
+  position:fixed;z-index:500;min-width:194px;max-width:min(320px,95vw);max-height:calc(100dvh - 16px);
+  overflow:auto;border:1px solid var(--s-line);padding:5px;border-radius:12px;background:var(--s-panel);
+  box-shadow:0 12px 38px #0d302824,0 2px 5px #0d302815;
+}
+.studio-menu strong {display:flex;gap:6px;align-items:center;font-size:12px;color:var(--s-muted);padding:8px}
+.studio-menu hr {margin:4px;border:0;border-top:1px solid var(--s-line)}
+.studio-menu button {width:100%;padding:9px 10px;font-size:12px;gap:10px}
+.studio-menu kbd,.toolbox kbd {margin-left:auto;color:var(--s-muted);font:11px 'Segoe UI',sans-serif}
+.project-picker:hover,.gallery-link:hover,.toolbox button:hover:enabled,.studio-menu button:hover:enabled {background:var(--s-soft);color:var(--s-accent)}
+.toolbox {
+  flex:0 0 clamp(202px,16.5vw,254px);min-width:0;
+  display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;border-right:1px solid var(--line)
+}
+.toolbox nav,.toolbox footer {display:grid;gap:4px;padding:16px 12px}
+.toolbox nav button,.toolbox footer button {gap:12px;min-height:38px;padding-inline:14px;font-weight:500}
+.toolbox nav button svg,.toolbox footer {color:var(--s-muted)}
+.toolbox nav .current,.toolbox nav .current:hover:enabled {color:var(--s-accent);background:var(--s-tint);font-weight:650}
+.toolbox nav .current svg {color:inherit}
+.toolbox footer {border-top:1px solid var(--line);margin-top:auto;padding-block:10px}
+.toolbox footer button {font-size:12px}
+.piece-bank {border-top:1px solid var(--line);padding:14px 16px 20px}
+.piece-bank header {display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.piece-bank header h2 {font-size:14px;font-weight:650}
+.piece-bank header span {font-size:11px;color:var(--s-muted)}
+.piece-bank header button {margin-left:auto;width:26px;height:26px;padding:0;border:1px solid var(--line);justify-content:center}
+.bank-sides {display:flex;padding:3px;background:var(--s-soft);border-radius:8px}
+.bank-sides button {flex:1;justify-content:center;min-width:0;overflow:hidden;color:var(--s-muted);font-size:12px}
+.bank-sides i {width:12px;height:12px;flex-shrink:0;border-radius:50%;border:1px solid #a7b6af;background:#fff}
+.bank-sides i.black {background:#26312e;border-color:#26312e}
+.bank-sides button[aria-pressed=true] {background:var(--s-panel);color:var(--s-ink);box-shadow:var(--s-shadow);font-weight:600}
+.bank-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:14px}
+.bank-grid button {flex-direction:column;gap:4px;padding:9px 3px 7px;border:1px solid var(--line);font-size:12px}
+.bank-grid button[aria-pressed=true] {background:var(--s-tint);border-color:var(--s-accent);color:var(--s-accent);font-weight:600}
+.bank-icon {width:36px;height:36px;container-type:inline-size;display:grid;place-items:center}
+.bank-icon .studio-chess {width:100%;height:100%;filter:none}
+.studio .canvas {
+  position:relative;padding:18px 20px 14px;
+  background-color:var(--s-canvas);background-image:radial-gradient(var(--s-dot) .9px,transparent 1px);
+  background-size:18px 18px;
+}
+.studio .canvas-bottom {order:-1;margin:0 0 14px}
+.studio:not(.is-playing) .canvas {padding-bottom:58px}
+.studio:not(.is-playing) .canvas-bottom {margin-bottom:14px}
+.studio:not(.is-playing) .player-strip {display:none}
+.studio .board-viewport {min-height:0}
+.studio .floating-toolbar {padding:4px;gap:2px;box-shadow:var(--s-shadow);border-radius:11px}
+.studio .floating-toolbar button {height:33px;color:var(--s-ink);border-radius:7px}
+.studio .floating-toolbar button[aria-pressed=true] {background:var(--s-tint);color:var(--s-accent)}
+.studio .floating-toolbar button:hover:enabled {background:var(--s-soft)}
+.studio .board-zoom {gap:0}
+.studio .canvas-hint {position:absolute;bottom:15px;left:20px;right:142px;display:flex;align-items:center;gap:10px;font-size:12px;min-height:30px}
+.studio .canvas-hint>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.canvas-hint i {margin-right:7px}
+.studio .canvas-hint select {flex:none;padding:5px 8px;width:auto;font-size:12px;background:var(--s-panel);border-color:var(--line);color:var(--s-ink)}
+.studio:not(.is-playing) .board-zoom {position:absolute;bottom:13px;right:20px;padding:1px}
+.studio:not(.is-playing) .board-zoom button {height:30px}
+.studio .board-surface[data-board-theme=sage]:not(:has(.board-hole)) {
+  background:var(--s-panel);border-radius:16px;
+  box-shadow:0 15px 34px -14px #264a3e40,0 2px 5px #264a3e17,0 0 0 1px var(--s-line);
+}
+.studio .board-surface[data-board-theme=sage] .board {border-radius:5px;box-shadow:0 0 0 1px #193a3017}
+.studio .board-frame :is(.rank-labels,.file-labels) {font-size:12px;font-weight:600}
+.studio .studio-chess {width:87%;height:87%}
+.studio .board-surface[data-dark-board=true] .studio-chess.black,.studio .bank-icon .studio-chess.black {filter:drop-shadow(0 0 1px #c5d6d1)}
+.studio .visual-board .game-table {gap:6px}
+.studio .visual-board .game-zone {--card-ink:var(--s-accent);display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;padding:4px 10px}
+.studio .visual-board .game-zone-heading {margin:0;display:grid;gap:3px}
+.studio .visual-board .piece-items {padding:0;justify-content:start}
+.studio .visual-board .zone-item.with-piece {max-width:49px;padding:0 2px 3px}
+.studio .visual-board .zone-item-count {min-width:16px;padding:1px 3px}
+.studio .visual-board .zone-item-piece {min-height:32px}
+.studio .visual-board .custom-rule-panel {padding-block:8px}
+.studio .panel-scroll[hidden] {display:none}
+.studio .move-list>div {font-size:12px}
+.studio .project-picker strong {font-size:14px}
+.studio .cell.selected::before {background:#ffdf6d9e}
+.studio .cell.selected {box-shadow:inset 0 0 0 3px #d09022}
+.studio .move-hint:not(.capture) {background:#10694eba;box-shadow:0 0 0 4px #ffffff40;width:21%;height:21%}
+.studio .move-hint.capture {border-color:#187459ad}
+.studio .move-hint[data-preview="move"] {opacity:1;background:#087253;box-shadow:0 0 0 2px #ffffff91}
+.studio .move-hint[data-preview="capture"] {opacity:1;border-color:#ce5717;width:94%;height:auto;aspect-ratio:1;box-shadow:0 0 0 1px #fff9}
+.studio .right-panel {flex:0 0 clamp(322px,25vw,380px);background:var(--s-panel)}
+.studio .panel-tabs {gap:26px;min-height:53px}
+.studio .panel-tabs button {font-size:14px}
+.studio .panel-tabs .active {color:var(--s-accent)}
+.studio .field-label,.studio .toggle-row,.studio .inspector-content .info-note,.studio .inspector-content .text-button {font-size:12px;color:var(--s-muted)}
+.studio .section-caption {font-size:14px}
+.studio .ai-panel {padding:20px 16px}
+.assistant-title {display:flex;gap:8px;font-size:15px;color:var(--s-accent);font-weight:650;align-items:center}
+.studio .ai-suggestion,.studio .proposal {font-size:12px;padding:12px;background:var(--s-soft);border-color:var(--line);color:var(--s-ink)}
+.studio .ai-suggestion:hover {background:var(--s-tint)}
+.studio .ai-composer {margin-top:15px;border-color:var(--s-line)}
+.studio .ai-composer textarea {font-size:13px}
+.studio .ai-privacy,.studio .ai-composer .text-button,.studio .proposal p,.studio .proposal details {font-size:11px;color:var(--s-muted)}
+.studio .suggestion-label {font-size:12px;margin-top:24px;color:var(--s-muted)}
+.studio .proposal h4 {margin:0 0 12px;font-weight:600}
+.studio .proposal p {margin:6px 0 14px;font-size:12px}
+.studio .proposal pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.studio.focus-mode .app-header {display:none}
+.focus-mode .toolbox {display:none}
+.studio.focus-mode .canvas {padding:10px}
+@media(max-width:1120px){
+  .studio .app-header {gap:12px;padding-inline:14px}
+  .studio .project-actions {padding-left:12px}
+  .project-actions .play-option span,.studio .save-status-label {display:none}
+  .toolbox {flex-basis:180px}
+  .piece-bank {padding-inline:10px}
+  .bank-grid {gap:4px}
+  .studio .canvas {padding-inline:10px}
+  .studio .canvas-hint {left:10px;right:119px;font-size:11px;gap:4px}
+  .studio:not(.is-playing) .board-zoom {right:10px}
+  .studio .floating-toolbar button {width:29px}
+}
+@media(max-width:940px){
+  .toolbox {flex-basis:144px}
+  .toolbox nav,.toolbox footer {padding-inline:6px}
+  .toolbox nav button,.toolbox footer button {padding-inline:8px;gap:8px}
+  .toolbox .bank-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .studio .right-panel {flex-basis:302px}
+  .studio .floating-toolbar button {width:26px}
+  .gallery-link span {display:none}
+}
+@media(max-width:820px){
+  .studio.app:not(.focus-mode) {height:auto;min-height:100dvh;overflow:visible}
+  .studio .app-header {position:sticky;top:0;padding:0 10px;flex-basis:54px;gap:8px}
+  .studio .brand {font-size:14px}
+  .studio .header-end {gap:3px}
+  .studio .project-heading {border:0;padding-left:0}
+  .project-picker {max-width:24vw;gap:4px;padding:4px;font-size:12px}
+  .studio .save-status {display:none}
+  .studio .project-actions {gap:4px;padding:0;border:0}
+  .studio .project-actions .button {padding:6px 8px;gap:4px}
+  .studio .editor-body {flex-direction:column}
+  .toolbox {display:contents}
+  .toolbox nav {display:flex;justify-content:space-evenly;gap:1px;padding:5px 4px;border-bottom:1px solid var(--line)}
+  .toolbox nav button {flex-direction:column;padding:5px 3px;font-size:11px;gap:4px;flex:1}
+  .studio .canvas {height:min(calc(100vw + 109px),76dvh);min-height:360px;flex:none;padding-top:9px}
+  .studio.is-playing .canvas {height:auto;min-height:min(94dvh,calc(100vw + 206px))}
+  .studio.is-playing:not(.focus-mode) .board-viewport {flex:auto;height:calc(100vw + 120px);max-height:72dvh}
+  .studio:not(.is-playing) .canvas {padding-bottom:48px}
+  .studio .canvas-hint {bottom:9px}
+  .studio:not(.is-playing) .board-zoom {bottom:8px}
+  .studio .floating-toolbar button {width:clamp(25px,7.4vw,34px)}
+  .studio .floating-toolbar {gap:1px;padding:3px}
+  .studio .right-panel {flex:auto;border-left:0;border-top:1px solid var(--line);scroll-margin-top:54px}
+  .studio .panel-scroll {overflow:visible}
+  .toolbox footer {order:4;display:flex;justify-content:space-around;padding:6px}
+  .piece-bank {display:flex;align-items:center;padding:8px;gap:6px;order:1}
+  .studio .right-panel {order:2}
+  .piece-bank header {margin:0}
+  .piece-bank header h2,.piece-bank header span {display:none}
+  .piece-bank header button {height:34px;width:30px}
+  .bank-sides button {gap:0;font-size:0;padding:8px 5px}
+  .toolbox .bank-grid {display:flex;margin:0;overflow:auto;scrollbar-width:thin;gap:4px}
+  .bank-grid button {flex:0 0 41px;padding:2px 1px;font-size:10px;gap:1px}
+  .bank-icon {width:24px;height:24px}
+  .studio.focus-mode .canvas {height:auto;min-height:0;flex:1}
+}
+@media(max-width:600px){
+  .studio .brand>span:last-child {display:none}
+  .studio .app-header {gap:4px;padding:0 7px}
+  .studio .brand-icon {width:28px;height:28px}
+  .studio .project-actions .play-option {border:0;padding-inline:5px}
+  .studio .gallery-link {padding-inline:4px}
+  .project-picker {max-width:25vw}
+  .studio .theme-picker {width:26px}
+  .theme-picker svg:nth-child(2) {display:none}
+}
+@media(max-width:370px){
+  .studio .floating-toolbar button {width:23px}
+  .studio .project-actions .button.primary {padding-inline:5px;font-size:11px}
+  .studio .app-header .brand {display:none}
+  .studio .canvas-hint {font-size:10px}
+}

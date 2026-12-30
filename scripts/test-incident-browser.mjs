@@ -84,8 +84,8 @@ try {
   await expect(offerCards).toHaveCount(3);await checkOfferLayout(false);await offer.scrollIntoViewIfNeeded();await screenshot('augment-desktop');
   await page.setViewportSize({width:390,height:844});await checkOfferLayout(true);await screenshot('mobile');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile horizontal fit');
-  await button('切换夜间模式').click();await checkOfferLayout(true);await screenshot('mobile-dark');
-  await button('切换日间模式').click();
+  await page.getByLabel('外观主题').selectOption('dark');await checkOfferLayout(true);await screenshot('mobile-dark');
+  await page.getByLabel('外观主题').selectOption('light');
   await page.unroute('**/gallery/incident-chess/v1/project.json');
   await fixture({offer:{playerId:'white',options:['良驹难寻·绝影','变形金刚·装甲','江湖众生·偃师']}});
   await checkOfferLayout(true);await screenshot('long-effects-mobile');

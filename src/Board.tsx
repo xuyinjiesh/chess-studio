@@ -1,10 +1,13 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { boardAppearance, pieceLetterLayout } from './appearance';
 import { tokenArtwork } from './piece-art';
 import { BoardTerrain } from './BoardTerrain';
-import { boardMetrics, cellAtPoint, cellCenter, hexGridPath } from './board-geometry';
+import { boardMetrics, cellAtPoint, cellCenter, cellVertices, hexGridPath, polygonPath } from './board-geometry';
+import { ChessArt } from './ChessArt';
+import './board-inspector.css';
 import type { RuleMarker } from './custom-play';
-import { coord, sameCell, sideLabel, pieceSymbol, type Cell, type Piece, type PieceType, type Project } from './model';
+import type { PreviewCell } from './editor-preview';
+import { coord, sameCell, sideLabel, pieceSymbol, type Cell, type Piece, type PieceType, type Side, type Project } from './model';
 const CHESS_GLYPHS:Record<string,[string,string]>={k:['♔','♚'],q:['♕','♛'],r:['♖','♜'],b:['♗','♝'],n:['♘','♞'],p:['♙','♟']};
 function RiverStone(){
   const id=useId().replace(/:/g,'');
@@ -23,6 +26,7 @@ export function PieceIcon({type,side='white',symbol,shape='chess'}:{type:string;
   const glyphs=CHESS_GLYPHS[type];
   // Older exports contain only the white symbol; still show the black glyph.
   const glyph=glyphs&&(!symbol||glyphs.includes(symbol))?glyphs[side==='black'?1:0]:symbol||'♟';
+  if(glyphs&&glyphs.includes(glyph))return <ChessArt type={type} side={side}/>;
   return <span className={`chess-piece chess-glyph ${side}`} aria-hidden="true">{glyph}</span>;
 }
 
@@ -62,10 +66,38 @@ function PieceSprite({piece,definition,row,col,selected,exiting,entering,drag,in
   return <div className={`piece-sprite ${selected?'is-selected':''} ${exiting?'is-exiting':''} ${drag?'is-dragging':''}`} data-piece-id={piece.id} style={{...position,transform:drag?`translate(${drag.x}px,${drag.y}px)`:position?.transform??`translate(${col*100}%,${row*100}%)`}} aria-hidden="true"><div className={`piece-body ${arriving.current?'is-arriving':''}`} ref={body}><PieceIcon type={piece.type} side={definition?.neutral?'neutral':piece.side} shape={definition?.shape} symbol={definition&&pieceSymbol(definition,piece.side)}/>{marker&&<span className="piece-status-marker">{marker}</span>}</div></div>;
 }
 
-type BoardProps={project:Project;pieces:Piece[];selected?:Cell;hints?:Cell[];markers?:RuleMarker[];pending?:boolean;lastMove?:{from?:Cell;to:Cell};flipped?:boolean;mini?:boolean;onCell?:(c:Cell)=>void;onDrop?:(from:Cell,to:Cell)=>void;onPick?:(cell:Cell)=>void;canDrag?:(piece:Piece)=>boolean;invalid?:{cell:Cell;sequence:number};tool?:string};
-export function Board({project,pieces,selected,hints=[],markers=[],pending=false,lastMove,flipped=false,mini=false,onCell,onDrop,onPick,canDrag,invalid,tool='select'}:BoardProps){
+// A piece dragged in from a box uses the same hit testing as a board move.
+export function boardPoint(el:HTMLElement,board:Project['board'],flipped:boolean,clientX:number,clientY:number){
+  const metrics=boardMetrics(board),rect=el.getBoundingClientRect();
+  const x=clientX-rect.left-el.clientLeft,y=clientY-rect.top-el.clientTop;
+  const cell=cellAtPoint(board,{x:x/el.clientWidth*metrics.width,y:y/el.clientHeight*metrics.height},flipped);
+  const target=cell&&!board.holes?.some(h=>sameCell(h,cell))?cell:undefined;
+  return {x:x-el.clientWidth/metrics.width*50,y:y-el.clientHeight/metrics.height*50,target};
+}
+
+export type BoardProps={onStore?:(piece:Piece,side:Side)=>void;handTarget?:Cell;project:Project;pieces:Piece[];selected?:Cell;hints?:(Cell | PreviewCell)[];blocked?:ReadonlyMap<number,string>;markers?:RuleMarker[];pending?:boolean;lastMove?:{from?:Cell;to:Cell};flipped?:boolean;mini?:boolean;onCell?:(c:Cell)=>void;onPaint?:(cells:Cell[])=>void;onDrop?:(from:Cell,to:Cell)=>void;onPick?:(cell:Cell)=>void;canDrag?:(piece:Piece)=>boolean;invalid?:{cell:Cell;sequence:number};tool?:string};
+export function Board({project,pieces,onStore,handTarget,selected,hints=[],blocked,markers=[],pending=false,lastMove,flipped=false,mini=false,onCell,onPaint,onDrop,onPick,canDrag,invalid,tool='select'}:BoardProps){
   const {rows,cols,pattern,light,dark,coordinates}=project.board;
   const hex=pattern==='hex',metrics=boardMetrics(project.board);
+  const holes=project.board.holes||[],maskId=useId().replace(/:/g,'');
+  const keyOf=(c:Cell)=>c.row*cols+c.col;
+  const missing=new Set(holes.map(keyOf));
+  const hintAt=new Map(hints.map(h=>[keyOf(h),h]));
+  const clip=useMemo(()=>{
+    const b=project.board;
+    if(!b.holes?.length)return '';
+    const {width,height}=boardMetrics(b);
+    const skipped=new Set(b.holes.map(c=>c.row*b.cols+c.col));
+    let path='';
+    for(let row=0;row<b.rows;row++)for(let col=0;col<b.cols;col++){
+      if(skipped.has(row*b.cols+col))continue;
+      const vertices=cellVertices(b,{row,col},flipped);
+      path+=polygonPath(vertices.map(({x,y})=>({x:x/width,y:y/height})));
+    }
+    return path;
+  },[project.board,flipped]);
+  const paint=useRef<{id:number;x:number;y:number;cells:Map<number,Cell>} | undefined>(undefined);
+  const [stroke,setStroke]=useState<Set<number>>();
   function cellPosition(cell:Cell):CSSProperties|undefined{
     if(!hex)return;
     const {x,y}=cellCenter(project.board,cell,flipped);
@@ -85,56 +117,106 @@ export function Board({project,pieces,selected,hints=[],markers=[],pending=false
     setExits(old=>[...old.filter(p=>!pieces.some(n=>n.id===p.id)),...removed.filter(p=>!old.some(n=>n.id===p.id))]);
     const timer=setTimeout(()=>setExits([]),220);return()=>clearTimeout(timer);
   },[pieces]);
-  useEffect(()=>{gesture.current=undefined;setDrag(undefined);},[flipped,rows,cols,pattern,project.board.hexLayout,tool]);
+  useEffect(()=>{gesture.current=undefined;paint.current=undefined;setStroke(undefined);setDrag(undefined);},[flipped,rows,cols,pattern,project.board.hexLayout,tool]);
   useEffect(()=>{if(gesture.current){gesture.current=undefined;setDrag(undefined);}},[pieces]);
   function point(event:PointerEvent<HTMLDivElement>){
-    if(hex){
-      const el=board.current!,rect=el.getBoundingClientRect(),x=event.clientX-rect.left-el.clientLeft,y=event.clientY-rect.top-el.clientTop;
-      const target=cellAtPoint(project.board,{x:x/el.clientWidth*metrics.width,y:y/el.clientHeight*metrics.height},flipped);
-      return {x:x-el.clientWidth/metrics.width*50,y:y-el.clientHeight/metrics.height*50,target};
+    return boardPoint(board.current!,project.board,flipped,event.clientX,event.clientY);
+  }
+  // Sample between pointer events so fast strokes don't skip small cells.
+  // Commit the entire stroke as one undo step.
+  function extendStroke(event:PointerEvent<HTMLDivElement>){
+    const line=paint.current,el=board.current;
+    if(!line||!el||event.pointerId!==line.id)return;
+    const rect=el.getBoundingClientRect(),dx=event.clientX-line.x,dy=event.clientY-line.y;
+    const steps=Math.min(256,Math.ceil(Math.hypot(dx,dy)/Math.max(1,rect.width/metrics.width*35)));
+    const size=line.cells.size;
+    for(let i=1;i<=steps;i++){
+      const x=(line.x+dx*i/steps-rect.left-el.clientLeft)/el.clientWidth*metrics.width;
+      const y=(line.y+dy*i/steps-rect.top-el.clientTop)/el.clientHeight*metrics.height;
+      const c=cellAtPoint(project.board,{x,y},flipped);
+      if(c&&(tool==='mask'||!missing.has(keyOf(c))))line.cells.set(keyOf(c),c);
     }
-    const el=board.current!,rect=el.getBoundingClientRect(),style=getComputedStyle(el),pad=parseFloat(style.paddingLeft)||0,gap=parseFloat(style.columnGap)||0;
-    const w=el.clientWidth-pad*2,h=el.clientHeight-pad*2,cw=(w-gap*(cols-1))/cols,ch=(h-gap*(rows-1))/rows,x=event.clientX-rect.left-el.clientLeft-pad,y=event.clientY-rect.top-el.clientTop-pad;
-    const vr=Math.floor(y/(ch+gap)),vc=Math.floor(x/(cw+gap)),target=x>=0&&x<w&&y>=0&&y<h&&vr<rows&&vc<cols?{row:flipped?rows-1-vr:vr,col:flipped?cols-1-vc:vc}:undefined;
-    return {x:x-cw/2,y:y-ch/2,target};
+    line.x=event.clientX;line.y=event.clientY;
+    if(size!==line.cells.size)setStroke(new Set(line.cells.keys()));
   }
   function pointerDown(event:PointerEvent<HTMLDivElement>){
-    if(mini||event.button!==0||!event.isPrimary||!onDrop||!['select','play'].includes(tool))return;
+    if(mini||event.button!==0||!event.isPrimary)return;
     const cell=(event.target as HTMLElement).closest<HTMLElement>('[data-row]');if(!cell)return;
+    if(onPaint&&(tool==='mask'||tool==='region')){
+      const c={row:Number(cell.dataset.row),col:Number(cell.dataset.col)};
+      if(tool!=='mask'&&missing.has(keyOf(c)))return;
+      paint.current={id:event.pointerId,x:event.clientX,y:event.clientY,cells:new Map([[keyOf(c),c]])};
+      cell.setPointerCapture(event.pointerId);
+      lastDrag.current=-Infinity;
+      return;
+    }
+    if(!onDrop||!['select','play'].includes(tool))return;
     const piece=pieces.find(p=>p.row===Number(cell.dataset.row)&&p.col===Number(cell.dataset.col));
     if(!piece||canDrag&&!canDrag(piece))return;
+    cell.setPointerCapture(event.pointerId);
     gesture.current={id:event.pointerId,piece,startX:event.clientX,startY:event.clientY,active:false};
   }
   function pointerMove(event:PointerEvent<HTMLDivElement>){
+    if(paint.current){extendStroke(event);return;}
     const g=gesture.current;if(!g||g.id!==event.pointerId)return;
     if(event.buttons===0){gesture.current=undefined;setDrag(undefined);return;}
     if(!g.active&&Math.hypot(event.clientX-g.startX,event.clientY-g.startY)<6)return;
-    if(!g.active){g.active=true;board.current?.setPointerCapture(event.pointerId);onPick?.(g.piece);}
+    if(!g.active){g.active=true;onPick?.(g.piece);}
     event.preventDefault();setDrag({id:g.piece.id,...point(event)});
   }
   function pointerEnd(event:PointerEvent<HTMLDivElement>,cancel=false){
+    const line=paint.current;
+    if(line&&line.id===event.pointerId){
+      if(!cancel)extendStroke(event);
+      paint.current=undefined;setStroke(undefined);
+      if(!cancel&&line.cells.size>1){
+        lastDrag.current=performance.now();
+        onPaint?.([...line.cells.values()]);
+      }
+      return;
+    }
     const g=gesture.current;if(!g||g.id!==event.pointerId)return;
     gesture.current=undefined;setDrag(undefined);
-    if(board.current?.hasPointerCapture(event.pointerId))board.current.releasePointerCapture(event.pointerId);
     if(!g.active)return;
     lastDrag.current=performance.now();
-    const {target}=point(event);if(!cancel&&target&&!sameCell(g.piece,target))onDrop?.({row:g.piece.row,col:g.piece.col},target);
+    if(cancel)return;
+    if(onStore){
+      const box=document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>('[data-piece-box]');
+      const side=box?.dataset.pieceBox;
+      if(box && (side==='black'||side==='white') && board.current?.closest('.hand-table')?.contains(box)){
+        onStore(g.piece,side);
+        return;
+      }
+    }
+    const {target}=point(event);if(target&&!sameCell(g.piece,target))onDrop?.({row:g.piece.row,col:g.piece.col},target);
   }
   return <div className={`board-frame ${hex?'hex-frame':''} ${mini?'mini':''} ${coordinates&&!mini?'with-coordinates':''}`} style={{'--light':light,'--dark':dark,'--board-text':appearance.text,'--piece-white':project.ui.sideColors?.white,'--piece-black':project.ui.sideColors?.black} as CSSProperties} aria-hidden={mini||undefined}>
     {coordinates&&!mini&&<div className="rank-labels">{rowList.map(r=><span key={r} style={hex?{top:`${cellCenter(project.board,{row:r,col:0},flipped).y/metrics.height*100}%`}:undefined}>{rows-r}</span>)}</div>}
-    <div className="board-surface" data-board-theme={appearance.id} data-dark-board={appearance.id==='midnight'||appearance.id==='nebula'||(appearance.id==='custom'&&appearance.text==='#b9c4d2')} style={{'--frame-a':appearance.frameA,'--frame-b':appearance.frameB,'--board-line':appearance.line,'--board-text':appearance.text} as CSSProperties}><div ref={board} className={`board pattern-${pattern} tool-${tool} ${drag?'is-dragging':''}`} role={mini?undefined:'grid'} aria-busy={pending||undefined} inert={pending} aria-label={mini?undefined:`${project.name}棋盘`} style={{'--rows':rows,'--cols':cols,'--light':light,'--dark':dark,aspectRatio:`${metrics.width} / ${metrics.height}`} as CSSProperties} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e)} onPointerCancel={e=>pointerEnd(e,true)} onLostPointerCapture={()=>{gesture.current=undefined;setDrag(undefined);}}>
+    <div className={`board-surface ${holes.length?'cut-board':''}`} data-board-theme={appearance.id} data-dark-board={appearance.id==='midnight'||appearance.id==='nebula'||(appearance.id==='custom'&&appearance.text==='#b9c4d2')} style={{'--frame-a':appearance.frameA,'--frame-b':appearance.frameB,'--board-line':appearance.line,'--board-text':appearance.text} as CSSProperties}><div ref={board} className={`board pattern-${pattern} tool-${tool} ${drag?'is-dragging':''}`} role={mini?undefined:'grid'} aria-busy={pending||undefined} inert={pending} aria-label={mini?undefined:`${project.name}棋盘`} style={{'--rows':rows,'--cols':cols,'--light':light,'--dark':dark,'--board-clip':holes.length?`url(#${maskId})`:undefined,aspectRatio:`${metrics.width} / ${metrics.height}`} as CSSProperties} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e)} onPointerCancel={e=>pointerEnd(e,true)} onLostPointerCapture={()=>{paint.current=undefined;setStroke(undefined);gesture.current=undefined;setDrag(undefined);}}>
+      {!!holes.length&&<>
+        <svg width="0" height="0" className="board-clip" aria-hidden="true">
+          <defs><clipPath id={maskId} clipPathUnits="objectBoundingBox">
+            <path d={clip}/>
+          </clipPath></defs>
+        </svg>
+        {!hex&&pattern!=='checker'&&<div className="board-mat"/>}
+      </>}
       <BoardTerrain project={project} flipped={flipped}/>
       <BoardLines rows={rows} cols={cols} pattern={pattern} hexLayout={project.board.hexLayout} flipped={flipped}/>
       {rowList.flatMap(row=>colList.map(col=>{
         const cell={row,col},piece=pieces.find(p=>sameCell(p,cell)),definition=piece&&project.pieceTypes.find(t=>t.id===piece.type),regions=project.regions.filter(r=>r.cells.some(c=>sameCell(c,cell)));
+        const hole=missing.has(keyOf(cell)),painted=stroke?.has(keyOf(cell));
+        const hint=hintAt.get(keyOf(cell));
+        const preview=hint&&'preview' in hint?hint.preview:undefined;
+        const hintLabel=preview==='capture'?'可吃子':preview==='move'?'可移动':blocked?.get(keyOf(cell));
         const outside=regions.some(r=>r.tag==='board-void'),legacyRegions=pattern==='checker'?regions.filter(r=>r.tag!=='board-void'):[];
         const cellStyle={...cellPosition(cell),...(outside?{'--void-color':regions.find(r=>r.tag==='board-void')!.color}:{})} as CSSProperties;
-        if(mini)return <div key={`${row}-${col}`} style={cellStyle} className={`cell ${(row+col)%2?'dark':'light'} ${outside?'board-void':''}`}>{legacyRegions.map(r=><span key={r.id} className="region-mark" style={{background:r.color+'55',borderColor:r.color}}/>)}{piece&&<span className={hex?'hex-mini-piece':'mini-piece'}><PieceIcon type={piece.type} side={definition?.neutral?'neutral':piece.side} shape={definition?.shape} symbol={definition&&pieceSymbol(definition,piece.side)}/></span>}</div>;
-        return <button type="button" key={`${row}-${col}`} data-row={row} data-col={col} style={cellStyle} disabled={outside&&tool==='play'} className={`cell ${(row+col)%2?'dark':'light'} ${outside?'board-void':''} ${selected&&sameCell(selected,cell)?'selected':''} ${lastMove&&(sameCell(lastMove.to,cell)||(lastMove.from&&sameCell(lastMove.from,cell)))?'last-move':''} ${drag?.target&&sameCell(drag.target,cell)?'drag-target':''} ${invalid&&sameCell(invalid.cell,cell)?'invalid-target':''}`}
-          aria-label={`${coord(cell,rows)}${outside?' 棋盘外':piece?` ${definition?.neutral?'中立':sideLabel(project,piece.side)}${definition?.shape==='xiangqi'?pieceSymbol(definition,piece.side):definition?.name||piece.type}`:' 空格'}${markers.find(m=>sameCell(m.cell,cell))?' '+markers.find(m=>sameCell(m.cell,cell))!.label:''}`} title={regions.map(r=>r.name).join(' · ')||undefined} role={mini?undefined:'gridcell'} tabIndex={mini?-1:0}
-          onClick={e=>{if(e.detail>0&&performance.now()-lastDrag.current<250)return;onCell?.(cell);}}>
+        if(mini)return <div key={`${row}-${col}`} style={cellStyle} className={`cell ${hole?'board-hole':''} ${(row+col)%2?'dark':'light'} ${outside?'board-void':''}`}>{legacyRegions.map(r=><span key={r.id} className="region-mark" style={{background:r.color+'55',borderColor:r.color}}/>)}{piece&&<span className={hex?'hex-mini-piece':'mini-piece'}><PieceIcon type={piece.type} side={definition?.neutral?'neutral':piece.side} shape={definition?.shape} symbol={definition&&pieceSymbol(definition,piece.side)}/></span>}</div>;
+        return <button type="button" key={`${row}-${col}`} data-row={row} data-col={col} style={cellStyle} aria-disabled={hole&&tool!=='mask'||undefined} disabled={outside&&tool==='play'} className={`cell ${hole?'board-hole':''} ${painted?'is-painted':''} ${(row+col)%2?'dark':'light'} ${outside?'board-void':''} ${selected&&sameCell(selected,cell)?'selected':''} ${lastMove&&(sameCell(lastMove.to,cell)||(lastMove.from&&sameCell(lastMove.from,cell)))?'last-move':''} ${(drag?.target&&sameCell(drag.target,cell)||handTarget&&sameCell(handTarget,cell))?'drag-target':''} ${invalid&&sameCell(invalid.cell,cell)?'invalid-target':''}`}
+          aria-label={`${coord(cell,rows)}${hole||outside?' 棋盘外':piece?` ${definition?.neutral?'中立':sideLabel(project,piece.side)}${definition?.shape==='xiangqi'?pieceSymbol(definition,piece.side):definition?.name||piece.type}`:' 空格'}${markers.find(m=>sameCell(m.cell,cell))?' '+markers.find(m=>sameCell(m.cell,cell))!.label:''}`} aria-description={hintLabel||undefined} title={[hintLabel,...regions.map(r=>r.name)].filter(Boolean).join(' · ')||undefined} role={mini?undefined:'gridcell'} tabIndex={hole&&tool!=='mask'?-1:0}
+          onClick={e=>{if(hole&&tool!=='mask'||e.detail>0&&performance.now()-lastDrag.current<250)return;onCell?.(cell);}}>
           {legacyRegions.map(r=><span key={r.id} className="region-mark" style={{background:r.color+'55',borderColor:r.color}} title={r.name}/>)}
-          {hints.some(h=>sameCell(h,cell))&&<span className={`move-hint ${piece?'capture':''}`}/>}
+          {!hole&&hint&&<span className={`move-hint ${(preview?preview==='capture':piece)?'capture':''}`} data-preview={preview}/>}
         </button>;
       }))}
       {!mini&&<div className="piece-layer">{[...pieces,...exits.filter(p=>!pieces.some(n=>n.id===p.id))].map(piece=><PieceSprite key={piece.id} piece={piece} position={piecePosition(piece)} marker={pieces.some(p=>p.id===piece.id)?markers.find(m=>sameCell(m.cell,piece))?.label:undefined} definition={project.pieceTypes.find(t=>t.id===piece.type)} row={flipped?rows-1-piece.row:piece.row} col={flipped?cols-1-piece.col:piece.col} selected={!!selected&&sameCell(selected,piece)} exiting={!pieces.some(p=>p.id===piece.id)} entering={ready.current} drag={drag?.id===piece.id?drag:undefined} invalid={invalid&&sameCell(invalid.cell,piece)?invalid.sequence:undefined}/>)}</div>}

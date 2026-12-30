@@ -2,6 +2,7 @@ import { Chess, type Square } from 'chess.js';
 import { coord, otherSide, sameCell, type GameState, type Move, type Piece, type Project, type Side } from './model';
 import { runRule } from './sandbox';
 import { createBoardTopology } from './board-geometry';
+import { isVisual, startVisual } from './visual';
 import { applyXiangqiMove, validateXiangqiSetup, xiangqiInCheck, xiangqiLegalMoves } from './xiangqi';
 export function toFen(project: Project, pieces: Piece[], turn: Side): string {
   const ranks = Array.from({length:8},(_,row)=>{
@@ -26,12 +27,13 @@ export function toFen(project: Project, pieces: Piece[], turn: Side): string {
 export function initialState(project: Project): GameState {
   if(project.board.pattern==='hex'&&['chess','xiangqi'].includes(project.rules.engine))throw new Error('六边形棋盘请使用连珠、黑白棋或自定义规则。');
   const state:GameState={pieces:structuredClone(project.pieces),turn:project.rules.firstTurn,winner:null,history:[],data:{}};
+  if (isVisual(project)) return startVisual(project,state);
   if(project.rules.engine==='chess') {state.fen=toFen(project,state.pieces,state.turn); const chess=new Chess(state.fen);state.fenHistory=[state.fen];state.winner=chess.isCheckmate()?otherSide(state.turn):chess.isDraw()?'draw':null;}
   if(project.rules.engine==='xiangqi') {validateXiangqiSetup(project);state.data.check=xiangqiInCheck(state.pieces,state.turn);if(!xiangqiLegalMoves(state.pieces,state.turn).length)state.winner=otherSide(state.turn);}
   if(project.rules.engine==='reversi'&&!reversiHasMove(project,state.pieces,state.turn)){const next=otherSide(state.turn);state.turn=next;if(!reversiHasMove(project,state.pieces,next))state.winner=stoneWinner(state.pieces);}
   return state;
 }
-const inside=(project:Project,c:{row:number;col:number})=>Number.isInteger(c.row)&&Number.isInteger(c.col)&&c.row>=0&&c.col>=0&&c.row<project.board.rows&&c.col<project.board.cols;
+const inside=(project:Project,c:{row:number;col:number})=>Number.isInteger(c.row)&&Number.isInteger(c.col)&&c.row>=0&&c.col>=0&&c.row<project.board.rows&&c.col<project.board.cols&&!project.board.holes?.some(h=>sameCell(c,h));
 export function reversiFlips(pieces:Piece[],row:number,col:number,side:Side,board:Pick<Project['board'],'rows'|'cols'|'pattern'>={rows:24,cols:24,pattern:'cells'}):Piece[]{
   if(pieces.some(p=>p.row===row&&p.col===col)) return [];
   const all:Piece[]=[];

@@ -1,7 +1,8 @@
 import type { Project } from './model';
 
-// Ported from the user's chess-editor/styles.css and packs/ui-*.json.
+// Ported from the user's original styles.css and packs/ui-*.json.
 export const BOARD_THEMES = [
+  {id:'sage',name:'青苔',light:'#eff1dc',dark:'#89aa92',frameA:'#456657',frameB:'#314e43',line:'rgba(36,61,52,.55)',text:'#233e35'},
   {id:'wood',name:'经典木色',light:'#f0d9b5',dark:'#d8b98c',frameA:'#cb9a5d',frameB:'#a9793f',line:'rgba(74,48,18,.55)',text:'#3a2a16'},
   {id:'jade',name:'温润玉石',light:'#eaf2ec',dark:'#d5e5db',frameA:'#a8bfb1',frameB:'#8ba596',line:'rgba(30,60,45,.55)',text:'#2c4a3a'},
   {id:'marble',name:'浅色大理石',light:'#fbfbf9',dark:'#e7e8e5',frameA:'#dedbd4',frameB:'#c8c4bb',line:'rgba(0,0,0,.32)',text:'#33312e'},

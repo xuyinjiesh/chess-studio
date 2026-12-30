@@ -1,0 +1,208 @@
+import { useState, type CSSProperties } from 'react';
+import {
+  ArrowUp, ChevronRight, CornerDownRight, Library,
+  Pencil, Plus, Sparkles, Swords, Trash2, Zap,
+} from 'lucide-react';
+import { PieceIcon } from './Board';
+import { RangeEditor } from './RangeEditor';
+import { Modal } from './components';
+import { pieceBoxSides, returnsToHand } from './piece-box';
+import { pieceSymbol, sideLabel, type PieceType, type Project, type Side } from './model';
+import { ENGINE_NAMES } from './templates';
+import { asVisual, defaultRule, movementTemplate, type MovementTemplateId, type PieceRule, type VisualEvent } from './visual';
+import './piece-inspector.css';
+
+type Props = {
+  project: Project;
+  type: string;
+  side: Side;
+  update: (project: Project) => void;
+  onAI: () => void;
+  onPlace: () => void;
+  onHandSettings: () => void;
+  onPreview: (mode:'move'|'capture'|'legal') => void;
+};
+
+const modes = {
+  same: '与移动相同', separate: '独立吃子范围', ranged: '远程攻击', jump: '跳吃', none: '不能吃子',
+} as const;
+const conditions = {
+  start: '己方回合开始时', move: '移动后', capture: '吃子时', death: '被吃时', enter: '进入区域时', edge: '到达对方底线时', deploy: '从手牌放置时',
+} as const;
+const effects = {
+  again: '再次行动', promote: '升变', hand: '返回手牌', win: '己方获胜', lose: '己方落败',
+} as const;
+function options(items: Record<string,string>) {
+  return Object.entries(items).map(([id,name]) => <option key={id} value={id}>{name}</option>);
+}
+
+function TriggerEditor({events,type,project,onChange}:{
+  events:VisualEvent[];type:string;project:Project;onChange:(next:VisualEvent[])=>void;
+}) {
+  const promotionTargets = project.pieceTypes.filter(t=>t.id!==type);
+  return <section>
+    <div className="pi-line">
+      <h3><Zap size={15}/>触发与效果</h3>
+      <button className="pi-link" disabled={events.length>=16} onClick={()=>onChange([...events,{when:'capture',effect:'again'}])}>
+        <Plus size={14}/>添加触发器
+      </button>
+    </div>
+    {!events.length&&<p className="pi-note">例如，吃子后再次行动，或到达底线时升变。</p>}
+    {events.length>1&&<p className="pi-note">同时触发时，按从上到下的顺序执行。</p>}
+    {events.map((event,i)=>{
+      const change = (patch:Partial<VisualEvent>) => {
+        const e = {...event,...patch};
+        if(e.when==='enter') e.region ??= project.regions[0]?.id;
+        else delete e.region;
+        if(e.effect==='promote') e.type ??= promotionTargets[0]?.id;
+        else delete e.type;
+        onChange(events.map((old,j)=>j===i?e:old));
+      };
+      return <div key={i} className="pi-event">
+        <div className="pi-line">
+          <label>当<select aria-label="触发条件" value={event.when} onChange={e=>change({when:e.target.value as VisualEvent['when']})}>
+            {Object.entries(conditions).map(([id,name])=><option key={id} value={id} disabled={id==='enter'&&!project.regions.length}>
+              {name}{id==='enter'&&!project.regions.length?'（请先创建区域）':''}
+            </option>)}
+          </select></label>
+          {i>0&&<button title="上移触发器" aria-label="上移触发器" onClick={()=>{
+            const next = events.slice();
+            next.splice(i-1,2,event,next[i-1]);
+            onChange(next);
+          }}><ArrowUp size={14}/></button>}
+          <button title="删除触发器" aria-label="删除触发器" onClick={()=>onChange(events.filter((_,j)=>i!==j))}><Trash2 size={14}/></button>
+        </div>
+        {event.when==='enter'&&<label>在<select aria-label="触发区域" value={event.region} onChange={e=>change({region:e.target.value})}>
+          {project.regions.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
+        </select></label>}
+        <label><CornerDownRight size={14}/><select aria-label="触发效果" value={event.effect} onChange={e=>change({effect:e.target.value as VisualEvent['effect']})}>
+          {Object.entries(effects).map(([id,name])=><option key={id} value={id} disabled={id==='promote'&&!promotionTargets.length}>
+            {name}{id==='promote'&&!promotionTargets.length?'（请先添加其他棋子）':''}
+          </option>)}
+        </select></label>
+        {event.effect==='promote'&&<label>为<select aria-label="升变目标" value={event.type} onChange={e=>change({type:e.target.value})}>
+          {project.pieceTypes.filter(t=>t.id!==type||t.id===event.type).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+        </select></label>}
+        {event.effect==='again'&&<p className="pi-note">增加一次己方行动，额外行动不能连续触发。</p>}
+        {returnsToHand(event)&&<p className="pi-note">{
+          !pieceBoxSides(project).length?'此效果已暂停，请在「区域与手牌」添加棋盒。'
+          : event.effect==='promote'?'被吃后以新类型返回己方手牌。'
+          : '此棋子回到原主的棋盒。'
+        }</p>}
+      </div>;
+    })}
+  </section>;
+}
+
+function Appearance({project,piece,onChange}:{project:Project;piece:PieceType;onChange:(patch:Partial<PieceType>)=>void}) {
+  return <div className="pi-fields">
+    <label>棋子名称<input autoFocus maxLength={30} value={piece.name} onChange={e=>onChange({name:e.target.value})}/></label>
+    <label>外观<select value={piece.shape} onChange={e=>onChange({shape:e.target.value as PieceType['shape']})}>
+      {options({chess:'国际象棋',xiangqi:'中国象棋',token:'文字 / 符号',stone:'立体棋石'})}
+    </select></label>
+    {piece.shape!=='stone'&&<>
+      <label>{sideLabel(project,'white')}符号<input value={piece.symbol} maxLength={8} onChange={e=>onChange({symbol:e.target.value})}/></label>
+      <label>{sideLabel(project,'black')}符号<input maxLength={8} placeholder={piece.symbol} value={piece.blackSymbol||''}
+        onChange={e=>onChange({blackSymbol:e.target.value||undefined})}/></label>
+    </>}
+  </div>;
+}
+
+export function PieceInspector(props:Props) {
+  return <PieceEditor key={props.project.id+'-'+props.type} {...props}/>;
+}
+
+const templates: [MovementTemplateId,string,string][]=[
+  ['cannon','类中国象棋炮','横竖直走，隔一子吃'],
+  ['horse','中国象棋马','走日，受马腿阻挡'],
+  ['elephant','中国象棋象','走田，塞象眼，不过河'],
+  ['knight','国际象棋马','走日，跳过沿途棋子'],
+  ['rook','车','横竖直走，不可越子'],
+];
+
+function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSettings}:Props) {
+  const piece = project.pieceTypes.find(t=>t.id===type);
+  const [editing,setEditing] = useState(piece?.name==='新棋子');
+  const [showTemplates,setShowTemplates]=useState(false);
+  const [revision,setRevision]=useState(0);
+  const [pending,setPending] = useState<Project>();
+  if(!piece) return <div className="piece-inspector">选择一个棋子以编辑规则。</div>;
+  const hex = project.board.pattern==='hex';
+  const visual = project.rules.engine==='custom' ? project.rules.visual : undefined;
+  const rule = visual?.pieces[type] ?? defaultRule(project,type);
+  const captureSides = visual?.captureToHand ? pieceBoxSides(project) : [];
+  const updateRule = (patch:Partial<PieceRule>) => {
+    if(patch.mode==='same'||patch.mode==='none'||patch.move&&(patch.capture||rule.mode==='same'))onPreview('legal');
+    else if(patch.mode||patch.capture)onPreview('capture');
+    else if(patch.move||patch.doubleStep!==undefined)onPreview('move');
+    const next = asVisual(project), spec = next.rules.visual!;
+    next.rules.visual = {...spec,pieces:{...spec.pieces,[type]:{...rule,...patch}}};
+    if(!visual&&project.rules.engine==='custom') setPending(next);
+    else update(next);
+  };
+  const icon = <PieceIcon type={type} side={piece.neutral?'neutral':side} shape={piece.shape} symbol={pieceSymbol(piece,side)}/>;
+  const firstStep=!hex&&rule.move.dirs.includes(2)&&rule.doubleStep&&!rule.move.skip?.some(c=>c.row===-2&&!c.col);
+  const count = project.pieces.filter(p=>p.type===type).length;
+  return <div className="piece-inspector" style={{'--piece-white':project.ui.sideColors?.white,'--piece-black':project.ui.sideColors?.black} as CSSProperties}>
+    <div className="pi-head">
+      <button className="pi-avatar" onClick={()=>setEditing(!editing)} aria-label="编辑棋子外观" title="编辑棋子外观">{icon}</button>
+      <div className="pi-title">
+        <button onClick={()=>setEditing(!editing)} aria-expanded={editing} title="编辑名称和外观">
+          <strong>{piece.name||'未命名棋子'}</strong><Pencil size={13}/>
+        </button>
+        <p title={'棋盘上同类共 '+count+' 枚'}>{sideLabel(project,side)} · {count} 枚</p>
+      </div>
+      {!hex&&<button className="pi-action" title="复制经典走法及吃子条件" aria-expanded={showTemplates}
+        onClick={()=>setShowTemplates(!showTemplates)}><Library size={14}/>走法模板</button>}
+      <button className="pi-action" title="在棋盘放置同类棋子" onClick={onPlace}>放置</button>
+      <button className="pi-action pi-ai" title="让 AI 协助修改这个棋子" onClick={onAI}><Sparkles size={14}/>AI</button>
+    </div>
+    {showTemplates&&!hex&&<div className="pi-templates" role="group" aria-label="经典走法">
+      <p>点击复制移动和吃子规则，保留外观与触发器。</p>
+      {templates.map(([id,name,note])=><button key={id} onClick={()=>{
+        updateRule(movementTemplate(id));
+        setRevision(n=>n+1);
+        setShowTemplates(false);
+      }}><b>{name}</b><span>{note}</span><ChevronRight size={13}/></button>)}
+    </div>}
+    {editing&&<Appearance project={project} piece={piece} onChange={patch=>update({...project,pieceTypes:project.pieceTypes.map(t=>t.id===type?{...t,...patch}:t)})}/>}
+    {!visual&&<p className="pi-notice">更改走法或触发器后，整局将从{ENGINE_NAMES[project.rules.engine]}切换为可视化规则，特殊规则需重新配置。</p>}
+    {side==='black'&&<p className="pi-notice">以下走法图向上代表{sideLabel(project,side)}的前进方向。</p>}
+    <section>
+      <RangeEditor key={revision} types={project.pieceTypes} board={project.board} caption="移动范围" clearFirstStep={firstStep?()=>updateRule({doubleStep:false}):undefined} hex={hex} icon={icon} range={rule.move} onChange={move=>updateRule({move})}/>
+      {!hex&&(type==='p'||rule.doubleStep)&&rule.move.dirs.includes(2)&&<label className="pi-check pi-double"><input type="checkbox" checked={!!firstStep}
+        onChange={e=>updateRule({doubleStep:e.target.checked,move:{...rule.move,skip:rule.move.skip?.filter(c=>c.row!==-2||c.col!==0)}})}/>从己方第二排首次移动可前进两格</label>}
+    </section>
+    <section>
+      <div className="pi-line">
+        <h3><Swords size={15}/>吃子方式</h3>
+        <select aria-label="吃子方式" value={rule.mode} onChange={e=>updateRule({mode:e.target.value as PieceRule['mode']})}>
+          {options(modes)}
+        </select>
+      </div>
+      {rule.mode==='same'&&<div className="pi-line pi-note">
+        <span>跟随移动范围及条件</span>
+        <button className="pi-link" onClick={()=>updateRule({mode:'separate',capture:structuredClone(rule.move)})}>复制并独立编辑<ChevronRight size={13}/></button>
+      </div>}
+      {rule.mode==='jump'&&<p className="pi-note">越过相邻的敌子，落到其后方空格并吃掉它。</p>}
+      {rule.mode==='ranged'&&<p className="pi-note">攻击范围内的敌子，自身停留在原地。</p>}
+      {rule.mode!=='same'&&rule.mode!=='none'&&<RangeEditor key={revision+rule.mode} types={project.pieceTypes} board={project.board} hex={hex} icon={icon} caption="吃子范围" jumpOnly={rule.mode==='jump'}
+        copyMove={rule.mode==='jump'?undefined:()=>updateRule({capture:structuredClone(rule.move)})}
+        range={rule.capture} onChange={capture=>updateRule({capture})}/>}
+      {rule.mode!=='none'&&<div className="pi-line pi-note">
+        <span>吃子转为手牌 · {captureSides.length===2?'双方开启':captureSides.length?'仅'+sideLabel(project,captureSides[0]):'未开启'}</span>
+        <button className="pi-link" onClick={onHandSettings}>手牌设置<ChevronRight size={13}/></button>
+      </div>}
+    </section>
+    <TriggerEditor events={rule.events} type={type} project={project} onChange={events=>updateRule({events})}/>
+    {pending&&<Modal title="切换到可视化规则？" onClose={()=>setPending(undefined)}>
+      <div className="modal-body">
+        <p>这次编辑将替换整个项目的 JavaScript 脚本。原脚本中的走法和技能不会自动转换。建议先导出原项目。</p>
+        <div className="modal-actions">
+          <button className="button" onClick={()=>setPending(undefined)}>取消</button>
+          <button className="button primary" onClick={()=>{setPending(undefined);update(pending);}}>切换并应用</button>
+        </div>
+      </div>
+    </Modal>}
+  </div>;
+}

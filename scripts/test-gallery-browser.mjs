@@ -116,7 +116,7 @@ try {
   await page.setViewportSize({width:390,height:844}); await page.goto(url+'#/gallery'); await page.reload(); await expect(page.locator('.gallery-card')).toHaveCount(new Set(catalog.entries.map(e=>e.id)).size); await fits(); await screenshot('mobile');
   await open('mini-eternal'); await fits(); await screenshot('mobile-detail'); await page.getByRole('button',{name:'开始试玩',exact:true}).click(); await expect(panel).toContainText('红方布阵');
   await page.getByRole('button',{name:'确认布阵',exact:true}).click(); await expect(panel).toContainText('蓝方布阵'); await page.getByRole('button',{name:'确认布阵',exact:true}).click(); await expect(panel).toContainText('进入对方禁区获胜');
-  await fits(); await screenshot('mobile-play'); await page.getByRole('button',{name:'切换夜间模式'}).click(); await screenshot('mobile-dark'); await fits();
+  await fits(); await screenshot('mobile-play'); await page.getByLabel('外观主题').selectOption('dark'); await screenshot('mobile-dark'); await fits();
   await open('shock-chess'); await page.getByRole('button',{name:'开始试玩',exact:true}).click(); await expect(panel).toBeVisible(); await cell(4,4).click(); await expect(count).toHaveText('1'); await fits(); await screenshot('mobile-shock');
   await page.setViewportSize({width:1440,height:1000}); await page.getByRole('button',{name:'编辑器',exact:true}).click();
   await page.getByRole('button',{name:'人机对弈',exact:true}).click(); await page.getByLabel('对弈方式').selectOption('watch'); await page.getByLabel('电脑难度').selectOption('hard'); await page.getByRole('button',{name:'开始新的人机对局'}).click();

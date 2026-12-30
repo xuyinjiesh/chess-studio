@@ -1,4 +1,4 @@
-/* Adapted directly from the user's WSL chess-editor/styles.css (board/pieces).
+/* Adapted directly from the user's original WSL styles.css (board/pieces).
    The React renderer retains its grid geometry, rules and stable piece IDs. */
 :root{--piece-serif:"Iowan Old Style","Palatino Linotype",Georgia,"Songti SC","Noto Serif CJK SC","Segoe UI Symbol",serif}
 .board-frame{background:none;box-shadow:none;border-radius:0}

@@ -96,7 +96,7 @@ try {
   await page.getByRole('button',{name:'全屏试玩',exact:true}).click();await expect(page.locator('.gallery-player')).toHaveClass(/gallery-fullscreen/);await fits();await snapshot('fullscreen');
   await page.getByRole('button',{name:'退出全屏',exact:true}).click();
   await page.setViewportSize({width:390,height:844});await fits();await snapshot('mobile');
-  await page.getByRole('button',{name:'切换夜间模式'}).click();await fits();await snapshot('mobile-dark');
+  await page.getByLabel('外观主题').selectOption('dark');await fits();await snapshot('mobile-dark');
   await page.setViewportSize({width:1440,height:1000});await fits();await snapshot('desktop-dark');
   assert.deepEqual(errors,[]);console.log('PASS mobile and dark layouts with no browser errors');
 } catch(error) {await snapshot('failure');throw error;} finally {await browser.close();}

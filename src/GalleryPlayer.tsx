@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, RotateCcw, Undo2, Redo2, Maximize, Minimize } from 'lucide-react';
 import { CustomRulePanel, useCustomPlay } from './custom-play';
-import { Board, PieceIcon } from './Board';
+import { PieceIcon } from './Board';
 import { playBoardSound, playMoveSound } from './board-audio';
 import { SoundToggle } from './SoundToggle';
 import { BoardLegend } from './BoardTerrain';
-import { GameTable } from './game-zones';
+import { BoardTable } from './BoardTable';
+import {hasPieceBoxes} from './piece-box';
 import { BotSetup, BotStatus, botControlsSide, type BotOptions } from './BotControls';
 import { Modal } from './components';
 import { applyMove, hints, initialState } from './engine';
@@ -67,7 +68,7 @@ export function GalleryPlayer({ project, initial, initialBot, onClose }: { proje
   }
   current.current = state;
   const custom = useCustomPlay(project,state,true);
-  const hasZones = !!custom.view.zones?.length;
+  const hasZones = hasPieceBoxes(project) || !!custom.view.zones?.length;
   const panelAboveBoard = !hasZones && !!custom.view.choices?.length && !custom.view.details?.length;
   useLayoutEffect(() => {
     const area = playArea.current;
@@ -158,9 +159,14 @@ export function GalleryPlayer({ project, initial, initialBot, onClose }: { proje
     <div className="gallery-player-top"><button className="text-button" onClick={() => { exitFullscreen(); cancel(); onClose(); }}><ArrowLeft size={16}/>返回作品介绍</button><button ref={fullscreenButton} className="button" aria-pressed={fullscreen} onClick={toggleFullscreen} title={fullscreen ? '退出全屏 · Esc' : '全屏试玩'}>{fullscreen ? <Minimize size={16}/> : <Maximize size={16}/>} {fullscreen ? '退出全屏' : '全屏试玩'}</button></div>
     <div className="gallery-player-layout">
       <div ref={playArea} className={`gallery-play-board ${hasZones ? 'has-game-zones' : ''}`}>{panelAboveBoard ? rulePanel : null}<div className="gallery-turn" role="status">{state.winner ? state.winner === 'draw' ? '本局和棋' : `${sideLabel(project, state.winner)}获胜` : `${sideLabel(project, state.turn)}回合${thinking ? ' · 电脑思考中' : ''}`}</div>
-        <GameTable zones={custom.view.zones} project={project} turn={custom.viewTurn} pending={custom.pending} disabled={!!state.winner || botControlsSide(options,custom.viewTurn)} selectedAction={custom.selectedAction} onSelect={custom.selectAction} onMove={submit}>
-        <Board project={project} pieces={state.pieces} pending={custom.pending} markers={custom.view.markers} selected={selected} hints={project.ui.showHints ? project.rules.engine === 'custom' ? custom.hints(selected) : hints(project, state, selected) : []} lastMove={state.history.at(-1)} onCell={click} onDrop={(from, to) => submit({ from, to })} onPick={cell => { playBoardSound('pick'); setSelected(cell); }} canDrag={p => !state.winner && p.side === state.turn && custom.canDrag(p) && !botControlsSide(options, state.turn)} tool="play"/>
-        </GameTable>
+        <BoardTable zones={custom.view.zones} turn={custom.viewTurn} disabled={!!state.winner || botControlsSide(options,custom.viewTurn)}
+          selectedAction={custom.selectedAction} onSelect={action=>{setSelected(undefined);custom.selectAction(action);}} onMove={submit}
+          board={{
+            project, pieces:state.pieces, pending:custom.pending, markers:custom.view.markers, selected,
+            hints:project.ui.showHints ? project.rules.engine === 'custom' ? custom.hints(selected) : hints(project, state, selected) : [],
+            lastMove:state.history.at(-1), onCell:click, onDrop:(from,to)=>submit({from,to}), onPick:pick,
+            canDrag:p=>!state.winner && p.side===state.turn && custom.canDrag(p) && !botControlsSide(options,state.turn), tool:'play'
+          }}/>
         <BoardLegend project={project}/>
         {hasZones && rulePanel}
         <div className="gallery-play-toolbar"><SoundToggle className="button"/><button className="button" onClick={() => history()} disabled={!past.current.length}><Undo2 size={16}/>悔棋</button><button className="button" onClick={() => history(true)} disabled={!future.current.length}><Redo2 size={16}/>重做</button><button className="button" onClick={() => reset()}><RotateCcw size={16}/>重新开始</button></div>

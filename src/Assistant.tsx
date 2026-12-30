@@ -1,0 +1,68 @@
+import { useEffect, useRef, useState } from 'react';
+import {ArrowUpRight,ArrowUp,Check,LoaderCircle,Settings2,ShieldCheck,Sparkles,Square} from 'lucide-react';
+import {generatePieceRule,generateProject,type AISettings} from './ai';
+import {Board} from './Board';
+import type {Project} from './model';
+import {asVisual,isVisual} from './visual';
+import type {PieceRule} from './visual-schema';
+
+const modes={same:'移动吃子',none:'不能吃子',separate:'独立吃子',jump:'跳吃',ranged:'远程吃子'};
+const events={start:'回合开始',move:'移动',capture:'吃子',death:'被吃',enter:'进入区域',edge:'抵达底线',deploy:'上场'};
+const effects={again:'再动',promote:'升变',hand:'回手',win:'获胜',lose:'判负'};
+function describe(rule:PieceRule,p:Project){
+  const arrows=(dirs:number[])=>dirs.map(d=>(p.board.pattern==='hex'?'→↗↖←↙↘':'→↗↑↖←↙↓↘')[d]).join('');
+  const range=(r:PieceRule['move'])=>[
+    r.dirs.length&&arrows(r.dirs)+' '+(r.distance===24?'∞':r.distance+' 格')+(r.jump?' 可越子':''),
+    r.unlimited?.length&&arrows(r.unlimited)+' ∞',
+    r.offsets.length&&r.offsets.length+' 个额外落点',
+    r.skip?.length&&'排除 '+r.skip.length+' 个落点',
+  ].filter(Boolean).join('、')||'无';
+  return [range(rule.move),rule.doubleStep&&'首步可走两格',modes[rule.mode],!['none','same'].includes(rule.mode)&&range(rule.capture),
+    ...rule.events.map(e=>events[e.when]+(p.regions.find(r=>r.id===e.region)?.name||'')+' → '+effects[e.effect]+(p.pieceTypes.find(t=>t.id===e.type)?.name||''))].filter(Boolean).join(' · ');
+}
+
+type Plan={base:Project;next:Project;type?:string};
+export function Assistant({project,type,pieceOnly,setPieceOnly,settings,configure,apply,disabled}:{project:Project;type?:string;pieceOnly:boolean;setPieceOnly:(v:boolean)=>void;settings:AISettings;configure:()=>void;apply:(p:Project)=>void;disabled:boolean}){
+  const [prompt,setPrompt]=useState('');
+  const [plan,setPlan]=useState<Plan>(),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const abort=useRef<AbortController|null>(null);
+  useEffect(()=>()=>abort.current?.abort(),[]);
+  const piece=type&&pieceOnly?project.pieceTypes.find(t=>t.id===type):undefined;
+  const examples=piece?['允许斜向移动两格并越过棋子','吃子后可以再次行动','被吃时回到自己的手牌区']:['设计一个 7×7 的夺旗棋，进入敌方营地获胜','为双方添加两枚可以从手牌区上场的守卫','保留当前布局，添加中央升变区'];
+  async function send(){
+    if(!settings.endpoint||!settings.model)return configure();
+    const ctrl=new AbortController();abort.current=ctrl;
+    setBusy(true);setPlan(undefined);setError('');
+    const timer=setTimeout(()=>ctrl.abort(),120000);
+    try{
+      const next=piece?await generatePieceRule(prompt,project,piece.id,settings,ctrl.signal):await generateProject(prompt,project,settings,ctrl.signal);
+      if(!ctrl.signal.aborted)setPlan({base:project,next,type:piece?.id});
+    }catch(e){setError(ctrl.signal.aborted?'已取消或超时，请重试。':(e as Error).message);}
+    finally{clearTimeout(timer);setBusy(false);}
+  }
+  return <div className="ai-panel">
+    <div className="assistant-title"><Sparkles size={18}/>AI 创作助手</div>
+    <label className="field-label">协作范围<select disabled={busy} value={piece?'piece':'all'} onChange={e=>{setPieceOnly(e.target.value==='piece');setPlan(undefined);}}>
+      {type&&<option value="piece">只改「{project.pieceTypes.find(t=>t.id===type)?.name}」的规则</option>}
+      <option value="all">整个项目</option>
+    </select></label>
+    <div className="ai-composer">
+      <textarea aria-label="描述你的棋类设计" placeholder="描述你想要的走法或玩法…" rows={4} value={prompt} onChange={e=>setPrompt(e.target.value)} disabled={busy}/>
+      <div><button className="text-button" onClick={configure}><Settings2 size={14}/>{settings.model||'配置模型'}</button>
+        <button className="send-button" aria-label={busy?'取消生成':'生成设计'} disabled={!busy&&!prompt.trim()} onClick={()=>busy?abort.current?.abort():void send()}>{busy?<Square size={14}/>:<ArrowUp size={18}/>}</button></div>
+    </div>
+    <p className="ai-privacy"><ShieldCheck size={14}/>密钥仅在本页使用，确认后才应用设计</p>
+    {busy&&<p role="status"><LoaderCircle className="spin" size={15}/> 正在生成方案…</p>}
+    {error&&<p className="error-box">{error}</p>}
+    {plan&&plan.type===piece?.id?<section className="proposal">
+      <h4>{plan.type?plan.base.pieceTypes.find(t=>t.id===plan.type)?.name+' · 规则预览':plan.next.name}</h4>
+      {plan.type?<><strong>修改前</strong><p>{describe(asVisual(plan.base).rules.visual!.pieces[plan.type],plan.base)}</p><strong>修改后</strong><p>{describe(plan.next.rules.visual!.pieces[plan.type],plan.next)}</p>
+      {!isVisual(plan.base)&&<p>应用后将用可视化规则替换当前引擎，原引擎的特殊判定不再生效。</p>}</>:<><p>{plan.next.description}</p><Board mini project={plan.next} pieces={plan.next.pieces}/></>}
+      <details><summary>查看规则代码与配置</summary><pre>{JSON.stringify(plan.type?plan.next.rules.visual!.pieces[plan.type]:plan.next,null,2)}</pre></details>
+      {project!==plan.base&&<p>项目已变化，请重新生成以保留编辑。</p>}
+      <button className="button primary full" disabled={disabled||project!==plan.base} onClick={()=>{apply(plan.next);setPlan(undefined);setPrompt('');}}><Check size={15}/>应用这个设计</button>
+      <button className="button full" onClick={()=>setPlan(undefined)}>放弃方案</button>
+    </section>:!busy&&<><div className="suggestion-label">试试这样描述</div>
+      {examples.map(s=><button className="ai-suggestion" key={s} onClick={()=>setPrompt(s)}>{s}<ArrowUpRight size={15}/></button>)}</>}
+  </div>;
+}

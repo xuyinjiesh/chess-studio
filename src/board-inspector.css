@@ -1,0 +1,162 @@
+/* Keep the hit boxes of removed cells for the restoration brush. Only clip
+   the artwork, so a dragged piece can still pass over the cutout. */
+.board-frame .board-surface.cut-board,
+.board-frame .cut-board .board {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.board-frame .cut-board::before,
+.cut-board .terrain-frame,
+.cut-board .board .cell.board-hole::after,
+.cut-board .board .cell.board-hole::before { display: none; }
+.cut-board .board-clip { position: absolute; pointer-events: none; }
+.cut-board :is(.board-mat,.board-lines,.board-terrain) { clip-path: var(--board-clip); }
+.cut-board .board-mat {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg,var(--light),var(--dark));
+  pointer-events: none;
+}
+.cut-board .board .cell.board-hole {
+  background: transparent;
+  box-shadow: none;
+}
+.cut-board .board .cell.board-hole[aria-disabled="true"] { cursor: default; touch-action: manipulation; }
+.board.tool-mask .cell,
+.board.tool-region .cell { touch-action: none; cursor: crosshair; }
+.cut-board .board.tool-mask .cell.board-hole {
+  pointer-events: auto;
+  opacity: 1;
+  background: color-mix(in srgb,var(--accent) 7%,transparent);
+  color: var(--accent);
+}
+.cut-board .board.tool-mask .cell.board-hole::before {
+  content: '+';
+  position: static;
+  display: block;
+  font-size: 37cqi;
+  opacity: .6;
+}
+.cut-board .board.tool-mask .cell.board-hole:hover,
+.board.tool-mask .cell.is-painted.board-hole,
+.board.tool-region .cell.is-painted { background: color-mix(in srgb,var(--accent) 54%,var(--light)); }
+.board.tool-mask .cell.is-painted:not(.board-hole),
+.board.tool-mask .cell:not(.board-hole):hover { background: color-mix(in srgb,#c95144 60%,var(--light)); }
+
+.board-inspector {
+  padding: 0 16px 16px;
+  color: var(--s-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.board-inspector section { padding: 16px 0; }
+.board-inspector section + section { border-top: 1px solid var(--s-line); }
+.board-inspector h3, .bi-field, .bi-coords, .bi-region-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.board-inspector h3 { margin: 0 0 12px; font-size: 13px; font-weight: 650; }
+.board-inspector small { font-size: 11px; font-weight: 400; color: var(--s-muted); }
+.board-inspector p { margin: 9px 0 0; font-size: 11px; line-height: 1.7; color: var(--s-muted); }
+.board-inspector p[role="alert"] { color: #c14d36; }
+.board-inspector button, .board-inspector select, .board-inspector input {
+  font-size: inherit;
+  color: inherit;
+  border: 1px solid var(--s-line);
+  border-radius: 7px;
+  min-width: 0;
+  background: var(--s-panel);
+}
+.board-inspector button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+  color: var(--s-muted);
+  transition: background .15s, color .15s, border-color .15s;
+}
+.board-inspector button:not(:disabled):hover {
+  color: var(--s-accent);
+  border-color: var(--s-accent);
+}
+.board-inspector button[aria-pressed="true"] {
+  color: var(--s-accent);
+  background: var(--s-tint);
+  border-color: color-mix(in srgb,var(--s-accent) 65%,var(--s-line));
+}
+.board-inspector button:disabled { opacity: .35; cursor: default; }
+.bi-dimensions { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+.bi-dimensions > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bi-dimensions > span { color: var(--s-muted); }
+.board-inspector .bi-counter {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 27% 1fr 27%;
+  width: 100%;
+  gap: 0;
+  background: var(--s-soft);
+  border-radius: 7px;
+  border: 1px solid var(--s-line);
+}
+.bi-counter :is(button,input) { height: 30px; width: 100%; border: 0; padding: 0; text-align: center; background: transparent; }
+.bi-counter input { font-variant-numeric: tabular-nums; appearance: textfield; color: var(--s-ink); }
+.bi-counter input::-webkit-inner-spin-button, .bi-counter input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.bi-counter button:not(:disabled):hover { background: var(--s-tint); }
+.bi-field, .bi-coords, .bi-region-tools { margin-top: 11px; }
+.bi-field select, .bi-field input { width: 68%; height: 33px; padding: 0 9px; }
+.bi-coords input { width: 16px; height: 16px; margin: 0; accent-color: var(--s-accent); }
+.bi-shapes, .bi-swatches, .bi-colors { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
+.bi-shapes button { flex-direction: column; min-height: 60px; font-size: 11px; gap: 4px; }
+.board-inspector .bi-action { margin-top: 10px; width: 100%; height: 34px; color: var(--s-ink); }
+.bi-swatches { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 3px; }
+.bi-swatches button { aspect-ratio: 1; border-color: transparent; padding: 2px; }
+.bi-swatches i { width: 100%; height: 100%; border-radius: 4px; border: 2px solid; }
+.bi-colors { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 12px; gap: 10px; }
+.bi-colors label { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.bi-colors label span { font: 10px ui-monospace, monospace; color: var(--s-muted); }
+.board-inspector input[type="color"] { height: 26px; width: 26px; cursor: pointer; padding: 2px; }
+.board-inspector input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.board-inspector input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 4px; }
+.board-inspector .bi-link { border: 0; color: var(--s-accent); font-size: 12px; font-weight: 500; }
+.bi-regions { display: grid; gap: 6px; }
+.bi-regions button { min-height: 35px; padding: 5px 10px; gap: 8px; color: var(--s-ink); }
+.bi-regions i { width: 11px; height: 11px; border-radius: 4px; flex-shrink: 0; }
+.bi-regions button span { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bi-region-tools button { height: 33px; min-width: 33px; }
+.bi-region-tools button:first-of-type { flex: 1; }
+.bi-region-tools button:last-of-type:hover { color: #c14d36; border-color: currentColor; }
+.bi-region-tools input[type="color"] { height: 33px; width: 33px; padding: 4px; }
+.bi-box-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.bi-box-list button { min-height: 36px; padding: 0 10px; }
+.bi-box-list button.bi-add { border-style: dashed; }
+.bi-box-list button.bi-remove { background: var(--s-soft); color: var(--s-ink); }
+.bi-box-list button.bi-remove svg { margin-left: auto; color: var(--s-muted); }
+.bi-box-list span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bi-box-list svg { flex-shrink: 0; }
+.board-inspector .bi-link.bi-remove { color: var(--s-muted); }
+.board-inspector button.bi-remove:not(:disabled):hover,
+.board-inspector button.bi-remove:hover svg { border-color: currentColor; color: #c14d36; }
+.bi-boxes .bi-coords { cursor: pointer; }
+.bi-docks { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; margin-top: 14px; }
+.bi-docks button { flex-direction: column; min-height: 56px; font-size: 11px; gap: 4px; }
+.bi-hands { margin-top: 12px; container-type: inline-size; }
+.bi-hand-row { display: grid; grid-template-columns: minmax(0,.65fr) repeat(2,minmax(0,1fr)); gap: 7px; padding: 4px 0; }
+.bi-one-hand .bi-hand-row { grid-template-columns: minmax(0,1fr) minmax(112px,1fr); }
+.bi-hand-row > div { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.bi-hand-row > span { color: var(--s-muted); font-size: 11px; text-align: center; }
+.bi-hand-row > span:first-child { text-align: left; }
+.bi-hand-row > span, .bi-hand-row > div > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bi-hand-row .bi-piece { container-type: inline-size; display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; }
+.bi-hand-row .bi-counter { grid-template-columns: 1fr 22px 1fr; }
+.bi-hand-row .bi-counter :is(button,input) { height: 28px; }
+.bi-stock > button { flex: 0 0 26px; height: 30px; }
+.bi-stock > button[aria-pressed="true"] { flex: 1; }
+@container (width < 250px) {
+  .bi-hand-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .bi-hands:not(.bi-one-hand) .bi-hand-row > :first-child { grid-column: 1 / -1; }
+  .bi-hands:not(.bi-one-hand) .bi-hand-row > span:first-child { display: none; }
+}

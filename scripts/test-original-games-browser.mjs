@@ -110,8 +110,8 @@ try {
       await reserve('红方','士').click();await cell(0,0).click();await expect(count).toHaveText('1');
     }
     await screenshot(id+'-mobile');
-    await page.getByRole('button',{name:'切换夜间模式'}).click();await screenshot(id+'-mobile-dark');
-    await page.getByRole('button',{name:'切换日间模式'}).click();
+    await page.getByLabel('外观主题').selectOption('dark');await screenshot(id+'-mobile-dark');
+    await page.getByLabel('外观主题').selectOption('light');
   }
   assert.deepEqual(errors,[]);console.log('PASS mobile play, light/dark rendering and no page errors');
 } finally {await browser.close();}

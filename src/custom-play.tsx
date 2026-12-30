@@ -5,6 +5,7 @@ import { sameCell, type Cell, type GameState, type Move, type Piece, type Projec
 import { validateRuleCards, type RuleCard } from './custom-cards';
 import { validateGameZones, zonesFromCards, zoneSelections, type GameZone } from './game-zones';
 import { validateRuleViewMove } from './rule-view-move';
+import { isVisual } from './visual';
 
 export type RuleChoice = { action: string; label: string; interaction: 'move' | 'place'; description?: string };
 export type RuleMarker = { cell: Cell; label: string };
@@ -97,12 +98,19 @@ export function useCustomPlay(project: Project, state: GameState, enabled: boole
   })} : empty);
   const viewTurn = previous?.state.turn || state.turn;
   const selectable = [...(view.choices || []),...zoneSelections(view.zones || [],viewTurn)];
-  const selectedAction = selection?.project === project && selection.state === previous?.state && selectable.some(c => c.action === selection.action) ? selection.action : selectable[0]?.action;
+  // Hand deployments are optional in visual games. Choosing the first hand
+  // item automatically would prevent selecting any piece on the board.
+  const optionalHand = isVisual(project);
+  const selectedAction = selection?.project === project && selection.state === previous?.state && selectable.some(c => c.action === selection.action) ? selection.action : optionalHand ? undefined : selectable[0]?.action;
   const controls = customMoveControls(current?.view || empty,selectedAction);
   function click(cell: Cell, selected: Cell | undefined, select: (cell: Cell | undefined) => void, submit: (move: Move) => void) {
     if (!ready) return;
-    if (controls.interaction === 'place') { submit({ to: cell }); return; }
     const piece = state.pieces.find(p => sameCell(p, cell));
+    if (controls.interaction === 'place') {
+      if (optionalHand && piece?.side === state.turn) { setSelection(undefined); select(cell); }
+      else submit({ to: cell });
+      return;
+    }
     if (piece && !neutralPiece(project, piece) && piece.side === state.turn) {
       if (selected && (view.interaction === 'swap' && !sameCell(selected,cell) || controls.moves.some(m => m.from && sameCell(m.from, selected) && sameCell(m.to, cell)))) submit({ from: selected, to: cell });
       else select(selected && sameCell(selected, cell) ? undefined : cell);
@@ -111,7 +119,7 @@ export function useCustomPlay(project: Project, state: GameState, enabled: boole
   }
   return {
     view, viewTurn, pending, ready, error: current?.error || '', click, prepareMove: controls.prepareMove, selectedAction,
-    selectAction: (action: string) => { if (ready) setSelection({project,state,action}); },
+    selectAction: (action: string) => { if (ready) setSelection(optionalHand && selectedAction === action ? undefined : {project,state,action}); },
     canDrag: (piece: Piece) => ready && controls.interaction !== 'place' && !neutralPiece(project, piece),
     hints: controls.hints,
   };

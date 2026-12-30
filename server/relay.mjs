@@ -37,4 +37,4 @@ server.on('connection', socket => {
 });
 const heartbeat=setInterval(()=>{for(const socket of server.clients){if(!socket.alive){socket.terminate();continue;}socket.alive=false;socket.ping();}},30000);
 server.on('close',()=>clearInterval(heartbeat));
-console.log(`棋局工坊 v2房间服务器 ws://localhost:${server.address().port}`);
+console.log(`Chess Studio · 棋局工坊房间服务器 ws://localhost:${server.address().port}`);

@@ -21,7 +21,11 @@ async function screenshot(name){await page.screenshot({path:`artifacts/hex-${nam
 try {
   mkdirSync('artifacts',{recursive:true});
   await page.goto(url);
-  await page.getByRole('button',{name:'六边形',exact:true}).click();
+  await page.getByRole('button',{name:'项目',exact:true}).click();
+  await page.getByRole('button',{name:'模板库',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:/国际象棋/}).click();
+  await page.getByRole('button',{name:'棋盘设计',exact:true}).click();
+  await page.getByLabel('布局类型').selectOption('hex');
   await expect(grid).toHaveClass(/pattern-hex/);
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('qijing-project-v1')||'null')?.rules.engine)).toBe('custom');
   console.log('PASS switching standard chess to honeycomb selects custom rules');

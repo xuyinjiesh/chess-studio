@@ -101,7 +101,7 @@ try {
 
   await page.getByRole('button',{name:'作品广场',exact:true}).click();await open();await start();
   await page.setViewportSize({width:390,height:844});await fits();await screenshot('mobile');
-  await page.getByRole('button',{name:'切换夜间模式'}).click();await fits();await screenshot('mobile-dark');
+  await page.getByLabel('外观主题').selectOption('dark');await fits();await screenshot('mobile-dark');
   await page.setViewportSize({width:1440,height:1000});await fits();await screenshot('desktop-dark');
   assert.deepEqual(errors,[]);console.log('PASS mobile, dark theme, no horizontal overflow or browser errors');
 } finally {await browser.close();}

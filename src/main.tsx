@@ -9,4 +9,6 @@ import './hex-board.css';
 import './gallery.css';
 import './game-zones.css';
 import './workspace.css';
+import './studio.css';
+import './piece-box.css';
 createRoot(document.getElementById('root')!).render(<App/>);

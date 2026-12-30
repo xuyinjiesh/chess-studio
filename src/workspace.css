@@ -86,6 +86,27 @@ html[data-theme=dark] .app {
   gap: 6px;
 }
 
+.theme-picker {
+  position: relative;
+  gap: 2px;
+  height: 33px;
+  padding-inline: 5px;
+}
+
+.theme-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.theme-picker:has(select:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .workspace, .editor-body {
   display: flex;
   flex: 1;

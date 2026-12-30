@@ -1,6 +1,6 @@
 /* View preferences stay separate from the portable game's board palette. */
 :root{color-scheme:light;--surface:#fffefb;--surface-raised:#f3f6ed;--text-primary:#30372f;--text-secondary:#858f7c;--text-faint:#9ba58d}
-html[data-theme=dark]{color-scheme:dark;background:#151a19;color:#e5ebe5;--surface:#1c2321;--surface-raised:#26302b;--line:#323d36;--muted:#a2b1a4;--soft:#27332a;--text-primary:#e5ebe5;--text-secondary:#b1bfb1;--text-faint:#8f9f92}.theme-toggle{width:33px;height:33px}
+html[data-theme=dark]{color-scheme:dark;background:#151a19;color:#e5ebe5;--surface:#1c2321;--surface-raised:#26302b;--line:#323d36;--muted:#a2b1a4;--soft:#27332a;--text-primary:#e5ebe5;--text-secondary:#b1bfb1;--text-faint:#8f9f92}
 .board-viewport{display:flex;flex:1;min-height:120px;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:4px;position:relative}
 .player-strip{height:46px;padding-bottom:9px}.player-strip.bottom{height:46px;padding-top:5px}
 .shortcut-heading{margin:24px 0 9px;font-size:13px;font-weight:550}.shortcut-note{font-size:10px;color:var(--text-secondary);line-height:1.9}

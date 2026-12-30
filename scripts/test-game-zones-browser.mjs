@@ -10,8 +10,11 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const cell=(r,c)=>page.locator(`[role="gridcell"][data-row="${r}"][data-col="${c}"]`);
 async function fits(){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'page has no horizontal overflow');}
 async function placement(flipped=false,mobile=false) {
-  const table=page.getByLabel('棋盘与手牌区'),board=await table.locator('.board-frame').boundingBox();
-  const top=await table.locator('[data-zone-position="top"]').boundingBox(),bottom=await table.locator('[data-zone-position="bottom"]').boundingBox(),shared=await table.locator('[data-zone-position="shared"]').boundingBox();
+  const table=page.getByLabel('棋盘与手牌区');
+  // Read all rectangles in one frame. The viewport may be resizing after leaving focus mode.
+  const [board,top,bottom,shared]=await table.evaluate(el=>
+    ['.board-frame','[data-zone-position="top"]','[data-zone-position="bottom"]','[data-zone-position="shared"]']
+      .map(selector=>el.querySelector(selector).getBoundingClientRect().toJSON()));
   assert.ok(top.y+top.height<=board.y+1,'top hand is above the board');
   assert.ok(bottom.y>=board.y+board.height-1,'bottom hand is below the board');
   if(mobile) assert.ok(shared.y>=board.y+board.height-1,'shared zone moves below board on mobile');
@@ -28,7 +31,7 @@ try {
   await page.screenshot({path:'artifacts/game-zones-desktop.png',animations:'disabled'});
   await page.setViewportSize({width:390,height:844});await placement(false,true);await fits();
   await page.screenshot({path:'artifacts/game-zones-mobile.png',fullPage:true,animations:'disabled'});
-  await page.getByRole('button',{name:'切换夜间模式'}).click();await fits();
+  await page.getByLabel('外观主题').selectOption('dark');await fits();
   await page.screenshot({path:'artifacts/game-zones-mobile-dark.png',fullPage:true,animations:'disabled'});
 
   // A different game uses counted reserves, text cards and two shared zones.

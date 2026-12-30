@@ -4,9 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f6f5f1" />
-    <script>try{const t=localStorage.getItem('qijing-theme-v1');document.documentElement.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'}catch{}</script>
-    <meta name="description" content="棋局工坊 v2：让每一个棋局灵感成为可以游玩的作品。自由设计棋盘、棋子和规则，与 AI 一起创造，并邀请朋友联机。" />
-    <title>棋局工坊 v2 · 通用棋类编辑器</title>
+    <script>
+      (() => {
+        let saved;
+        try { saved = localStorage.getItem('qijing-theme-v1'); } catch {}
+        const theme = saved === 'light' || saved === 'dark'
+          ? saved : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151a19' : '#f6f5f1';
+      })();
+    </script>
+    <meta name="description" content="Chess Studio · 棋局工坊：让每一个棋局灵感成为可以游玩的作品。自由设计棋盘、棋子和规则，与 AI 一起创造，并邀请朋友联机。" />
+    <title>Chess Studio · 棋局工坊 · 通用棋类编辑器</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
