@@ -3,7 +3,7 @@ import { createBoardTopology } from './board-geometry';
 import { runSandbox } from './sandbox';
 import { sameCell, type Cell, type GameState, type Move, type Piece, type Project } from './model';
 import { validateRuleCards, type RuleCard } from './custom-cards';
-import { validateGameZones, zonesFromCards, zoneSelections, type GameZone } from './game-zones';
+import { hasReserveBoxes, validateGameZones, zonesFromCards, zoneSelections, type GameZone } from './game-zones';
 import { validateRuleViewMove } from './rule-view-move';
 import { isVisual } from './visual';
 
@@ -107,7 +107,7 @@ export function useCustomPlay(project: Project, state: GameState, enabled: boole
     if (!ready) return;
     const piece = state.pieces.find(p => sameCell(p, cell));
     if (controls.interaction === 'place') {
-      if (optionalHand && piece?.side === state.turn) { setSelection(undefined); select(cell); }
+      if ((optionalHand || hasReserveBoxes(view.zones)) && piece?.side === state.turn) { setSelection(undefined); select(cell); }
       else submit({ to: cell });
       return;
     }

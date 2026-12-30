@@ -51,20 +51,20 @@ try {
   await page.unroute('**/gallery/football/v1/project.json');
   console.log('PASS charged marker, carried goal, shot goal, terminal controls and undo state restoration');
 
-  await start('wrestle-chess');await expect(page.locator('.game-zone .xiangqi-piece')).toHaveCount(14);
-  await expect(page.locator('.game-zone button')).toHaveCount(7);await expect(reserve('红方','车')).toContainText('×2');
-  await expect(page.locator('[data-zone-owner="black"] .zone-item').filter({hasText:'將'})).toHaveCount(1);
+  await start('wrestle-chess');await expect(page.locator('.piece-box .stack-front .xiangqi-piece')).toHaveCount(14);
+  await expect(page.locator('.piece-box button:enabled')).toHaveCount(7);await expect(reserve('红方','车')).toContainText('2');
+  await expect(page.locator('[data-piece-box="black"] .box-stack').filter({hasText:'將'})).toHaveCount(1);
   await reserve('红方','车').click();await expect(count).toHaveText('0');
   await cell(1,1).click();await expect(page.getByRole('alert')).toContainText('第一手不能占中心');await expect(count).toHaveText('0');
   await cell(0,0).click();await expect(count).toHaveText('1');await expect(reserve('蓝方','车')).toBeEnabled();await cell(2,2).click();await expect(count).toHaveText('2');
-  await expect(reserve('红方','车')).toContainText('×1');
+  await expect(reserve('红方','车')).toContainText('1');
   await choice('移动棋子').click();await expect(choice('移动棋子')).toHaveAttribute('aria-pressed','true');
   await reserve('红方','马').click();await cell(0,1).click();await expect(count).toHaveText('3');
-  await reserve('蓝方','炮').click();await cell(2,0).click();await expect(count).toHaveText('4');
+  await reserve('蓝方','炮').dragTo(cell(2,0));await expect(count).toHaveText('4');
   await reserve('红方','兵').click();await cell(0,2).click();await expect(count).toHaveText('5');
   await reserve('蓝方','兵').click();await cell(2,1).click();await expect(count).toHaveText('6');
   await expect(page.locator('.rule-choices button')).toHaveCount(1);await expect(choice('移动棋子')).toHaveAttribute('aria-pressed','true');
-  await expect(page.locator('.game-zone button:disabled')).toHaveCount(7);
+  await expect(page.locator('[data-piece-box="white"] button:disabled')).toHaveCount(7);
   const from=await cell(0,0).boundingBox(),to=await cell(1,0).boundingBox();
   await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:10});await page.mouse.up();
   await expect(count).toHaveText('7');await expect(cell(1,0)).toHaveAttribute('aria-label',/红方車/);
@@ -89,10 +89,10 @@ try {
 
   await open('wrestle-chess');await choice('复制到编辑器').click();await expect(page.locator('.project-breadcrumb strong')).toHaveText('角斗棋 · 副本');
   await choice('开始试玩').click();await expect(reserve('红方','车')).toBeVisible();await cell(0,0).click();await expect(page.locator('.game-metrics > div:first-child strong')).toHaveText('1');
-  await expect(page.locator('[data-zone-owner="white"] .zone-item').first()).toContainText('×1');
-  await choice('撤销').click();await expect(reserve('红方','车')).toContainText('×2');
-  await choice('重做').click();await expect(page.locator('[data-zone-owner="white"] .zone-item').first()).toContainText('×1');
-  await choice('翻转棋盘').click();await expect(page.locator('.game-table-top .game-zone')).toHaveAttribute('data-zone-owner','white');
+  await expect(page.locator('[data-piece-box="white"] .box-stack').first()).toContainText('1');
+  await choice('撤销').click();await expect(reserve('红方','车')).toContainText('2');
+  await choice('重做').click();await expect(page.locator('[data-piece-box="white"] .box-stack').first()).toContainText('1');
+  await choice('翻转棋盘').click();await expect(page.locator('.box-top .piece-box')).toHaveAttribute('data-piece-box','white');
   await open('football');await choice('复制到编辑器').click();await choice('开始试玩').click();await expect(choice('移动 / 带球')).toBeVisible();
   const editorCount=page.locator('.game-metrics > div:first-child strong');
   await cell(13,6).click();await cell(12,7).click();await expect(editorCount).toHaveText('1');
@@ -106,7 +106,7 @@ try {
     await ready(id);
     if(id==='football') {await cell(13,6).click();await cell(11,6).click();await expect(count).toHaveText('1');}
     else {
-      assert.ok(await page.locator('[data-zone-owner="white"] .game-zone-items').evaluate(el=>el.scrollWidth<=el.clientWidth),'all seven reserve pieces fit on mobile');
+      assert.ok(await page.locator('[data-piece-box="white"] .box-items').evaluate(el=>el.scrollWidth<=el.clientWidth),'all seven reserve pieces fit on mobile');
       await reserve('红方','士').click();await cell(0,0).click();await expect(count).toHaveText('1');
     }
     await screenshot(id+'-mobile');

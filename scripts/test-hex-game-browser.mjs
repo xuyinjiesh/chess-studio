@@ -96,7 +96,10 @@ try {
   console.log('PASS portable download/copy, editor topology, flipped swap alignment and dark theme');
 
   await page.getByRole('button',{name:'返回编辑',exact:true}).click();
-  await page.getByLabel('棋盘列数').fill('5');await page.getByLabel('棋盘行数').fill('5');
+  for(const label of ['棋盘列数','棋盘行数']) {
+    const field=page.getByLabel(label,{exact:true});
+    await field.fill('5');await field.press('Enter');
+  }
   await expect(grid.getByRole('gridcell')).toHaveCount(25);
   await expect.poll(async()=>JSON.parse(await draft()).regions.every(r=>r.cells.length===5)).toBe(true);
   await page.getByRole('button',{name:'开始试玩',exact:true}).click();await ready();

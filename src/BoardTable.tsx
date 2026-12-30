@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState, type CSSProperties, type PointerEvent} from 'react';
 import {ArrowDownToLine, Inbox, SlidersHorizontal} from 'lucide-react';
 import {Board, boardPoint, PieceIcon, type BoardProps} from './Board';
-import {GameTable, type GameZone} from './game-zones';
+import {GameTable, hasReserveBoxes, type GameZone} from './game-zones';
 import {pieceSymbol, sameCell, sideLabel, type Cell, type Move, type Piece, type PieceType, type Side} from './model';
 import {boxCount, pieceBoxSides, usesStoneSupply, type Stock} from './piece-box';
 import {StoneBowl} from './StoneBowl';
@@ -23,7 +23,7 @@ interface Props {
   onSelect:(action:string)=>void;
   onMove:(move:Move)=>void;
 }
-type Stack = Stock & {definition:PieceType;count:number;action?:string};
+type Stack = Stock & {definition:PieceType;count:number;action?:string;disabled?:boolean};
 type Drag = {item:Stack;x:number;y:number;target?:Cell};
 
 function Token({item}:{item:Stack}) {
@@ -33,22 +33,23 @@ function Token({item}:{item:Stack}) {
 
 export function BoardTable(props:Props){
   const {board,editor,...play}=props;
-  const sides=pieceBoxSides(board.project);
+  const reserves=!editor && hasReserveBoxes(play.zones);
+  const sides:Side[]=reserves ? ['white','black'] : pieceBoxSides(board.project);
   if(!sides.length) {
     return <GameTable {...play} project={board.project} pending={board.pending} flipped={board.flipped}>
       <Board {...board}/>
     </GameTable>;
   }
-  return <HandTable {...props} sides={sides}/>;
+  return <HandTable {...props} sides={sides} reserves={reserves}/>;
 }
 
-function HandTable({board,editor,zones,turn,disabled,selectedAction,onSelect,onMove,sides}:Props & {sides:Side[]}){
+function HandTable({board,editor,zones,turn,disabled,selectedAction,onSelect,onMove,sides,reserves}:Props & {sides:Side[];reserves?:boolean}){
   const {project,pieces,selected,flipped=false,pending}=board;
   const {ui,rules,pieceTypes}=project;
   const supply=usesStoneSupply(project);
   const top=flipped?'white':'black', bottom=flipped?'black':'white';
   const single=sides.length===1;
-  const layout=single && ui.handLayout==='sides' ? (sides[0]===top?'left':'right') : ui.handLayout || 'right';
+  const layout=single && ui.handLayout==='sides' ? (sides[0]===top?'left':'right') : ui.handLayout || (reserves?'rows':'right');
   const picked=selected && pieces.find(p=>sameCell(p,selected));
   const table=useRef<HTMLDivElement>(null);
   const [stone,setStone]=useState<Piece[]>();
@@ -69,12 +70,13 @@ function HandTable({board,editor,zones,turn,disabled,selectedAction,onSelect,onM
       }
       // Use the validated sandbox view, including turn-start and capture effects.
       const item=items?.find(i=>i.piece?.type===definition.id);
+      if(reserves && item)return [{...stock,definition,count:item.count!,action:item.action,disabled:!item.action||item.disabled||!item.count}];
       return item?.action && item.count!==0 ? [{...stock,definition,count:item.count??Infinity,action:item.action}] : [];
     });
   }
   function active(item:Stack) {
     if(editor)return editor.held?.side===item.side && editor.held.type===item.type;
-    return supply ? stone===pieces && turn===item.side : selectedAction===item.action;
+    return supply ? stone===pieces && turn===item.side : !!item.action && selectedAction===item.action;
   }
   function choose(item:Stack) {
     if(editor)editor.choose(active(item)?undefined:item);
@@ -138,12 +140,14 @@ function HandTable({board,editor,zones,turn,disabled,selectedAction,onSelect,onM
       </header>
       {items.length>0 && <div className={'box-items'+(items.length===1?' single':'')}>
         {items.map(item=>{
+          const unavailable=blocked||item.disabled;
           const infinite=item.count===Infinity;
           const bowl=infinite && item.definition.shape==='stone';
           const text=label+item.definition.name+' · '+(infinite?'无限取用':item.count+' 枚');
-          return <button type="button" key={item.type} disabled={blocked} aria-pressed={active(item)}
+          return <button type="button" key={item.type} disabled={unavailable} aria-pressed={active(item)}
             className={`box-stack ${bowl?'is-bowl':''} ${item.count>1&&!bowl?'stacked':''}`}
-            title={text+(blocked?'':'，点击或拖到空格')} aria-label={'选择棋子：'+text}
+            title={text+(unavailable?'':'，点击或拖到空格')} aria-label={'选择棋子：'+(reserves?label+item.definition.name:text)}
+            aria-description={reserves?item.count+' 枚':undefined}
             onPointerDown={e=>start(e,item)} onPointerMove={move} onPointerUp={end}
             onLostPointerCapture={cancelDrag} onPointerCancel={cancelDrag}
             onClick={e=>{if(e.detail && suppressClick.current)return;choose(item);}}>
@@ -165,7 +169,7 @@ function HandTable({board,editor,zones,turn,disabled,selectedAction,onSelect,onM
     </div>;
   }
 
-  return <div ref={table} className={`game-table hand-table boxes-${layout}${single?' single-box':''}`} aria-label="棋盘与手牌区" inert={pending} aria-busy={pending}
+  return <div ref={table} className={`game-table hand-table boxes-${layout}${single?' single-box':''}`} data-reserves={reserves||undefined} aria-label="棋盘与手牌区" inert={pending} aria-busy={pending}
     style={{'--piece-white':ui.sideColors?.white,'--piece-black':ui.sideColors?.black} as CSSProperties}
     onPointerMoveCapture={e=>{
       if(!e.buttons || gesture.current || !table.current?.querySelector('.is-dragging'))return;

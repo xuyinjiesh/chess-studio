@@ -14,7 +14,7 @@ const count=()=>page.locator('.gallery-step-count strong, .game-metrics > div:fi
 async function snapshot() {
   await page.evaluate(()=>{
     const board=document.querySelector('[role="grid"]'),panel=document.querySelector('.custom-rule-panel'),table=document.querySelector('.game-table');
-    window.refreshSnapshot={board,panel,table,panelContent:panel.innerHTML,tableContent:[...document.querySelectorAll('.game-zone')].map(el=>el.innerHTML),opacities:[...document.querySelectorAll('.zone-item')].map(el=>getComputedStyle(el).opacity),boardBox:board.getBoundingClientRect().toJSON()};
+    window.refreshSnapshot={board,panel,table,panelContent:panel.innerHTML,tableContent:[...document.querySelectorAll('.game-zone,.piece-box')].map(el=>el.innerHTML),opacities:[...document.querySelectorAll('.zone-item,.box-stack')].map(el=>getComputedStyle(el).opacity),boardBox:board.getBoundingClientRect().toJSON()};
   });
   navigations=0;
 }
@@ -23,12 +23,12 @@ async function checkPending(step) {
   await expect(count()).toHaveText(String(step));
   const actual=await page.evaluate(()=>{
     const saved=window.refreshSnapshot,board=document.querySelector('[role="grid"]'),panel=document.querySelector('.custom-rule-panel'),table=document.querySelector('.game-table');
-    return {sameBoard:saved.board===board,samePanel:saved.panel===panel,sameTable:saved.table===table,panelRetained:saved.panelContent===panel.innerHTML,zonesRetained:JSON.stringify(saved.tableContent)===JSON.stringify([...document.querySelectorAll('.game-zone')].map(el=>el.innerHTML)),opacityRetained:JSON.stringify(saved.opacities)===JSON.stringify([...document.querySelectorAll('.zone-item')].map(el=>getComputedStyle(el).opacity)),widthStable:Math.abs(saved.boardBox.width-board.getBoundingClientRect().width)<1,hasHints:!!document.querySelector('.move-hint'),inert:panel.inert&&(!table||table.inert)};
+    return {sameBoard:saved.board===board,samePanel:saved.panel===panel,sameTable:saved.table===table,panelRetained:saved.panelContent===panel.innerHTML,zonesRetained:JSON.stringify(saved.tableContent)===JSON.stringify([...document.querySelectorAll('.game-zone,.piece-box')].map(el=>el.innerHTML)),opacityRetained:JSON.stringify(saved.opacities)===JSON.stringify([...document.querySelectorAll('.zone-item,.box-stack')].map(el=>getComputedStyle(el).opacity)),widthStable:Math.abs(saved.boardBox.width-board.getBoundingClientRect().width)<1,hasHints:!!document.querySelector('.move-hint'),inert:panel.inert&&(!table||table.inert)};
   });
   assert.deepEqual(actual,{sameBoard:true,samePanel:true,sameTable:true,panelRetained:true,zonesRetained:true,opacityRetained:true,widthStable:true,hasHints:false,inert:true});
   // Programmatic events bypass inert hit-testing: submission guards must still
   // reject both old panel actions and a second board move while loading.
-  await page.locator('.game-zone button, .rule-choices button').first().evaluate(el=>el.click());
+  await page.locator('.game-zone button, .box-stack:enabled, .rule-choices button').first().evaluate(el=>el.click());
   await cell(1,2).evaluate(el=>el.click());
   await expect(count()).toHaveText(String(step));
   assert.equal(navigations,0,'moves do not navigate or reload the page');
@@ -49,7 +49,7 @@ try {
     await page.getByRole('button',{name:'选择棋子：红方马',exact:true}).click();
     await snapshot();await cell(0,0).click();await checkPending(1);
     await expect(page.getByRole('button',{name:'选择棋子：蓝方车',exact:true})).toBeEnabled();
-    await expect(page.locator('[data-zone-owner="white"] .zone-item').nth(1)).toContainText('×1');
+    await expect(page.locator('[data-piece-box="white"] .box-stack').nth(1)).toContainText('1');
     await snapshot();await cell(2,2).click();await checkPending(2);
     await expect(page.getByRole('button',{name:'移动棋子',exact:true})).toHaveAttribute('aria-pressed','true');
     await page.getByRole('button',{name:'选择棋子：红方兵',exact:true}).click();

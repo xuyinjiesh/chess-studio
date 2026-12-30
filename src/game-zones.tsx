@@ -17,6 +17,15 @@ export type GameZone = {
   kind?: 'hand' | 'offer';
 };
 
+// The scripted reserve pair exposes the same stacks as a visual hand.
+export function hasReserveBoxes(zones?: GameZone[]) {
+  return zones?.length === 2 && ['white','black'].every(side => zones.some(zone =>
+    zone.owner === side && zone.id === 'reserve-'+side && zone.items.every(item =>
+      item.piece?.side === side && item.count !== undefined && (!item.action || item.interaction === 'place')
+    )
+  ));
+}
+
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 function boundedText(value: unknown, limit: number, required = false): string | undefined {
   if (value === undefined && !required) return undefined;

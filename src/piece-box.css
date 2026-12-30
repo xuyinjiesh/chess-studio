@@ -132,3 +132,13 @@ html[data-theme=dark] .hand-table :is(.box-art,.box-ghost) .studio-chess.black {
   .studio:not(.is-playing):not(.focus-mode) .canvas:has(.hand-table) {height:min(calc(100vw + 108px + var(--tray-space,128px)),88dvh)}
   .studio.is-playing:not(.focus-mode) .board-viewport:has(.hand-table) {height:calc(100vw + 117px + var(--tray-space,128px));max-height:80dvh}
 }
+
+.hand-table[data-reserves] .box-stack:disabled {cursor:default}
+.hand-table[data-reserves] .on-turn .box-stack:disabled {opacity:.55}
+@container box (max-width:490px) {
+  .hand-table[data-reserves] .piece-box header {flex:0 0 12px}
+  .hand-table[data-reserves] .piece-box header strong {display:none}
+  .hand-table[data-reserves] .box-items {gap:2px}
+  .hand-table[data-reserves] .box-stack {flex:1 1 0;padding:1px 3px;touch-action:none}
+  .hand-table[data-reserves] .box-art {width:min(100%,36px)}
+}
