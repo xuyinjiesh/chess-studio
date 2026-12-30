@@ -14,7 +14,7 @@ const exit = () => page.getByRole('button', { name: '退出全屏', exact: true 
 const cell = (row, col) => page.locator(`[role="grid"] [data-row="${row}"][data-col="${col}"]`);
 async function open(id) {
   await page.goto(url + `#/gallery/${id}/v1`);
-  await page.getByRole('button', { name: '开始试玩', exact: true }).click();
+  await expect(page.locator('.gallery-player')).toBeVisible();
   await expect(page.getByRole('grid')).toBeVisible();
   await expect(page.getByRole('grid')).not.toHaveAttribute('aria-busy', 'true');
 }
@@ -77,8 +77,8 @@ try {
       await page.screenshot({ path: 'artifacts/gallery-fullscreen-mobile-cards.png', fullPage: true });
       await page.setViewportSize({ width: 1440, height: 1000 });
     }
-    await page.getByRole('button', { name: '返回作品介绍', exact: true }).click();
-    await expect(page.getByRole('button', { name: '开始试玩', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: '返回广场', exact: true }).click();
+    await expect(page.locator('.gallery-grid')).toBeVisible();
     await expect.poll(() => page.evaluate(() => !document.fullscreenElement)).toBe(true);
   }
   await open('shock-chess'); await full().click();

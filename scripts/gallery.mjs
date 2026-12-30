@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, rename, rm, rmdir, realpath } from 'node:fs/promises';
 import { resolve, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateCatalog, validateRelease, galleryKey } from '../src/gallery-format.ts';
+import { validateCatalog, validateRelease, galleryKey, projectProfile } from '../src/gallery-format.ts';
 import { validateProject } from '../src/model.ts';
 import { galleryCover } from '../src/gallery-cover.ts';
 
@@ -26,6 +26,8 @@ export async function addRelease(packageFile, galleryRoot = resolve('public/gall
   if (Buffer.byteLength(projectText) > 500000) throw new Error('作品 JSON 不能超过 500 KB。');
   await mkdir(galleryRoot, { recursive: true });
   const root = await realpath(galleryRoot), catalog = await readCatalog(root), entry = release.entry;
+  entry.profile = projectProfile(release.project,entry.profile);
+  delete entry.profile.featured;
   if (catalog.entries.some(e => galleryKey(e) === galleryKey(entry))) throw new Error('这个版本已经发布，请增加发布版本后重新导出。');
   const updated = validateCatalog({ ...catalog, entries: [...catalog.entries, entry] });
   const indexText = JSON.stringify(updated, null, 2) + '\n';
@@ -39,12 +41,15 @@ export async function addRelease(packageFile, galleryRoot = resolve('public/gall
   try {
     await writeFile(join(folder, 'project.json'), projectText, { flag: 'wx' });
     // Regenerate the cover; never trust arbitrary SVG supplied in an import.
-    await writeFile(join(folder, 'cover.svg'), galleryCover(release.project), { flag: 'wx' });
+    const coverProject = release.coverPieces ? {...release.project,pieces:release.coverPieces} : release.project;
+    if (release.coverPieces) await writeFile(join(folder,'cover-position.json'), JSON.stringify(release.coverPieces), {flag:'wx'});
+    await writeFile(join(folder, 'cover.svg'), galleryCover(coverProject), { flag: 'wx' });
     await writeFile(temporaryIndex, indexText, { flag: 'wx' });
     await rename(temporaryIndex, join(root, 'index.json'));
   } catch (error) {
     await rm(temporaryIndex, { force: true });
     await rm(join(folder, 'project.json'), { force: true });
+    await rm(join(folder, 'cover-position.json'), { force: true });
     await rm(join(folder, 'cover.svg'), { force: true });
     await rmdir(folder);
     throw error;
@@ -60,7 +65,12 @@ export async function checkGallery(galleryRoot = resolve('public/gallery')) {
     const project = validateProject(await readJson(path, 500000));
     if (project.name.trim() !== entry.title) throw new Error(`标题与作品不一致：${galleryKey(entry)}`);
     const cover = await assertWithin(root, join(folder, 'cover.svg'));
-    if (await readFile(cover, 'utf8') !== galleryCover(project)) throw new Error(`封面与作品不一致：${galleryKey(entry)}，请重新生成发布包。`);
+    let coverProject = project;
+    try {
+      const positionFile = await assertWithin(root,join(folder,'cover-position.json'));
+      coverProject = validateProject({...project,pieces:await readJson(positionFile,500000)});
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    if (await readFile(cover, 'utf8') !== galleryCover(coverProject)) throw new Error(`封面与作品不一致：${galleryKey(entry)}，请重新生成发布包。`);
   }
   return catalog.entries.length;
 }

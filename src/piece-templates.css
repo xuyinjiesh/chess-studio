@@ -1,0 +1,29 @@
+.pt-shelf {
+  margin: -5px 0 14px;
+  padding: 10px;
+  border: 1px solid var(--s-line);
+  border-radius: 9px;
+}
+.pt-shelf small, .pt-save small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.pt-shelf [role=status],.pt-save [role=status] { color: var(--accent); }
+.pt-shelf .pt-save { margin: 6px 0; }
+.pt-save, .pt-use, .pt-item form { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.pt-save small { flex-basis: 100%; }
+.pt-list { max-height: 305px; overflow-y:auto; }
+.pt-item { margin-top:9px; padding-top:7px; border-top:1px solid var(--s-line); }
+.pt-item form { flex-wrap:nowrap; }
+.pt-item .pi-line { gap:4px; }
+.pt-item .pi-line b { flex:1; min-width:0; overflow-wrap:anywhere; }
+.piece-inspector .pt-item .pi-line button {
+  background:transparent;
+  color: var(--s-muted);
+  border:0;
+  padding:5px;
+}
+.pt-use { margin-top:7px; }

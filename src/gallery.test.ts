@@ -41,6 +41,22 @@ describe('static gallery snapshots', () => {
     expect(parseGalleryHash('')).toEqual({ page: 'editor' });
     for (const hash of ['#/gallery/../secret', '#/gallery/test/v0', '#/gallery/test/v1/other', '#/gallery/%2f']) expect(parseGalleryHash(hash)).toEqual({ page: 'gallery', invalid: true });
   });
+  it('opens shared positions on a pinned release and rejects incomplete or ambiguous links',()=>{
+    const path = galleryHash(entry);
+    expect(parseGalleryHash(path+'?play=zABC_123-4')).toEqual({page:'gallery',id:entry.id,revision:1,shared:'zABC_123-4'});
+    expect(parseGalleryHash(path+'?challenge')).toEqual({page:'gallery',id:entry.id,revision:1,shared:'challenge'});
+    for(const hash of [path+'?challenge?play=zAB','#/gallery/test-chess?challenge',path+'?play=',path+'?play=xyz',path+'?play=zA?play=zB',path+'?play=p-test&room=1','#/gallery/test-chess?play=pABC',path+'?play=p'+'1'.repeat(350000)]){
+      expect(parseGalleryHash(hash)).toEqual({page:'gallery',invalid:true});
+    }
+  });
+  it('validates only bounded catalog facets and diagram positions',()=>{
+    for (const profile of [{minutes:0},{minutes:361},{minutes:'30'},{category:'other'},{level:1},{method:'js'},{layout:'image'}]) {
+      expect(()=>validateGalleryEntry({...entry,profile})).toThrow();
+    }
+    const release = {format:'qijing-gallery-release',version:1,entry,project:TEMPLATES[0]};
+    expect(()=>validateRelease({...release,coverPieces:[{...TEMPLATES[0].pieces[0],row:-1}]})).toThrow();
+    expect(validateRelease({...release,coverPieces:[]})).toMatchObject({coverPieces:[],project:{pieces:TEMPLATES[0].pieces}});
+  });
   it('escapes SVG labels and uses a deterministic cover for each design', () => {
     const project = structuredClone(TEMPLATES[4]);
     project.name = '<script>alert("x")</script>';

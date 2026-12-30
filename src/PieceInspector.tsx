@@ -10,6 +10,7 @@ import { pieceBoxSides, returnsToHand } from './piece-box';
 import { pieceSymbol, sideLabel, type PieceType, type Project, type Side } from './model';
 import { ENGINE_NAMES } from './templates';
 import { asVisual, defaultRule, movementTemplate, type MovementTemplateId, type PieceRule, type VisualEvent } from './visual';
+import { TemplateShelf } from './piece-templates-ui';
 import './piece-inspector.css';
 
 type Props = {
@@ -152,8 +153,8 @@ function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSett
         </button>
         <p title={'棋盘上同类共 '+count+' 枚'}>{sideLabel(project,side)} · {count} 枚</p>
       </div>
-      {!hex&&<button className="pi-action" title="复制经典走法及吃子条件" aria-expanded={showTemplates}
-        onClick={()=>setShowTemplates(!showTemplates)}><Library size={14}/>走法模板</button>}
+      <button className="pi-action" title="收藏棋子、复用走法与吃子条件" aria-expanded={showTemplates}
+        onClick={()=>setShowTemplates(!showTemplates)}><Library size={14}/>走法模板</button>
       <button className="pi-action" title="在棋盘放置同类棋子" onClick={onPlace}>放置</button>
       <button className="pi-action pi-ai" title="让 AI 协助修改这个棋子" onClick={onAI}><Sparkles size={14}/>AI</button>
     </div>
@@ -165,6 +166,13 @@ function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSett
         setShowTemplates(false);
       }}><b>{name}</b><span>{note}</span><ChevronRight size={13}/></button>)}
     </div>}
+    {showTemplates&&<TemplateShelf project={project} type={type} onApply={next=>{
+      if(!visual&&project.rules.engine==='custom'){setPending(next);return false;}
+      onPreview('legal');
+      setRevision(n=>n+1);
+      update(next);
+      return true;
+    }}/>}
     {editing&&<Appearance project={project} piece={piece} onChange={patch=>update({...project,pieceTypes:project.pieceTypes.map(t=>t.id===type?{...t,...patch}:t)})}/>}
     {!visual&&<p className="pi-notice">更改走法或触发器后，整局将从{ENGINE_NAMES[project.rules.engine]}切换为可视化规则，特殊规则需重新配置。</p>}
     {side==='black'&&<p className="pi-notice">以下走法图向上代表{sideLabel(project,side)}的前进方向。</p>}
@@ -200,7 +208,7 @@ function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSett
         <p>这次编辑将替换整个项目的 JavaScript 脚本。原脚本中的走法和技能不会自动转换。建议先导出原项目。</p>
         <div className="modal-actions">
           <button className="button" onClick={()=>setPending(undefined)}>取消</button>
-          <button className="button primary" onClick={()=>{setPending(undefined);update(pending);}}>切换并应用</button>
+          <button className="button primary" onClick={()=>{setPending(undefined);setRevision(n=>n+1);update(pending);}}>切换并应用</button>
         </div>
       </div>
     </Modal>}

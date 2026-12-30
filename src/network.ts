@@ -85,8 +85,7 @@ export class Room {
         void this.callbacks.move(packet.move as Move,player.side,Number(packet.revision)).catch(error=>this.send(id,{type:'rejected',message:error.message}));
       }
     }else if(id===this.owner){
-      if(packet.type==='welcome')ready();
-      if(packet.type==='roster'&&Array.isArray(packet.players)){this.players=(packet.players as Player[]).slice(0,8);this.emitInfo();}
+      if(packet.type==='roster'&&Array.isArray(packet.players)){this.players=(packet.players as Player[]).slice(0,8);if(!this.readyReject)this.emitInfo();}
       if(packet.type==='snapshot'){
         try{
           const s=packet.snapshot as Snapshot;
@@ -94,6 +93,8 @@ export class Room {
           if(!s.state||!Array.isArray(s.state.history)||s.state.history.length>10000||!s.state.history.every(h=>h&&typeof h.text==='string'&&h.text.length<200&&['white','black'].includes(h.side))||!['white','black'].includes(s.state.turn)||![null,'white','black','draw'].includes(s.state.winner)||!Number.isInteger(s.revision))throw new Error();
           validateProject({...project,pieces:s.state.pieces});
           this.callbacks.update({...s,project});
+          // Only enter the room after a validated game arrives.
+          if(this.readyReject)ready();
         }catch{this.callbacks.error('收到无效棋局，已忽略。');}
       }
       if(packet.type==='rejected')this.callbacks.error(String(packet.message).slice(0,200));

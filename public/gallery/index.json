@@ -3,6 +3,14 @@
   "version": 1,
   "entries": [
     {
+      "profile": {
+        "category": "卡牌棋类",
+        "level": "困难",
+        "layout": "异形",
+        "method": "脚本规则",
+        "minutes": 35,
+        "featured": true
+      },
       "id": "sansi",
       "revision": 1,
       "title": "三思棋",
@@ -33,6 +41,14 @@
       ]
     },
     {
+      "profile": {
+        "category": "抽象策略",
+        "level": "简单",
+        "layout": "六边形",
+        "method": "脚本规则",
+        "minutes": 15,
+        "featured": true
+      },
       "id": "hex",
       "revision": 1,
       "title": "六贯棋 · Hex",
@@ -58,6 +74,13 @@
       ]
     },
     {
+      "profile": {
+        "category": "休闲益智",
+        "level": "简单",
+        "layout": "方格",
+        "method": "脚本规则",
+        "minutes": 10
+      },
       "id": "intransitive",
       "revision": 1,
       "title": "石头剪刀布棋 · Intransitive",
@@ -84,6 +107,14 @@
       ]
     },
     {
+      "profile": {
+        "category": "经典变体",
+        "level": "困难",
+        "layout": "交叉点",
+        "method": "脚本规则",
+        "minutes": 30,
+        "featured": true
+      },
       "id": "incident-chess",
       "revision": 1,
       "title": "异变象棋",
@@ -100,6 +131,13 @@
       "credits": "规则设计：xuyinjie（本站作者）。完整技能依据作者的 chess-room / game-incident-chess 移植；作者确认沿用旧版流程并允许修正明显程序错误，广场同屏试玩公开幻子身份。"
     },
     {
+      "profile": {
+        "category": "原创棋类",
+        "level": "中等",
+        "layout": "方格",
+        "method": "脚本规则",
+        "minutes": 20
+      },
       "id": "football",
       "revision": 1,
       "title": "足球棋",
@@ -115,6 +153,13 @@
       "credits": "规则设计：xuyinjie（本站作者）。依据作者的 chess-room 实现迁移，并按作者确认的规则修正；界面、棋盘与棋子由本站代码绘制。"
     },
     {
+      "profile": {
+        "category": "原创棋类",
+        "level": "中等",
+        "layout": "交叉点",
+        "method": "脚本规则",
+        "minutes": 10
+      },
       "id": "wrestle-chess",
       "revision": 1,
       "title": "角斗棋",
@@ -131,6 +176,13 @@
       "credits": "规则设计：xuyinjie（本站作者）。依据作者的 chess-room 实现迁移，并按作者确认的规则修正；界面、棋盘与棋子由本站代码绘制。"
     },
     {
+      "profile": {
+        "category": "经典变体",
+        "level": "中等",
+        "layout": "交叉点",
+        "method": "脚本规则",
+        "minutes": 15
+      },
       "id": "mini-eternal",
       "revision": 1,
       "title": "迷你永恒棋",
@@ -152,6 +204,14 @@
       ]
     },
     {
+      "profile": {
+        "category": "休闲益智",
+        "level": "简单",
+        "layout": "方格",
+        "method": "脚本规则",
+        "minutes": 5,
+        "featured": true
+      },
       "id": "shock-chess",
       "revision": 1,
       "title": "震棋",
@@ -173,6 +233,13 @@
       ]
     },
     {
+      "profile": {
+        "category": "卡牌棋类",
+        "level": "中等",
+        "layout": "方格",
+        "method": "脚本规则",
+        "minutes": 10
+      },
       "id": "onitama",
       "revision": 1,
       "title": "形意棋 · Onitama",

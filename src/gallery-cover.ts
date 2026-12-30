@@ -50,6 +50,10 @@ export function galleryCover(project: Project): string {
     if (pattern === 'xiangqi') lines.push(`<g fill="${theme.text}" font-family="${font}" font-size="18" text-anchor="middle" dominant-baseline="central"><text x="110" y="220">楚 河</text><text x="286" y="220">漢 界</text></g>`);
   }
   for (const region of project.regions.filter(r=>r.tag==='board-void')) for (const c of region.cells) lines.push(`<rect x="${c.col*unit}" y="${c.row*unit}" width="${unit}" height="${unit}" fill="${region.color}"/>`);
+  for (const cell of project.board.holes || []) {
+    const points = cellVertices(project.board,cell).map(p=>`${p.x*scale},${p.y*scale}`).join(' ');
+    lines.push(`<polygon points="${points}" fill="${theme.text}" fill-opacity=".65"/>`);
+  }
   for (const piece of project.pieces) {
     const type = project.pieceTypes.find(p => p.id === piece.type)!;
     const center = cellCenter(project.board,piece);
@@ -60,7 +64,7 @@ export function galleryCover(project: Project): string {
     } else if (type.shape === 'stone') {
       lines.push(`<circle cx="${x}" cy="${y}" r="17" fill="${project.ui.sideColors?.[piece.side] || (white ? '#fffdf4' : '#303730')}" stroke="${white ? '#9a927e' : '#141b17'}" stroke-width="1.5"/>`);
     } else if (type.shape === 'chess') {
-      lines.push(`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="central" font-family="'Segoe UI Symbol','Noto Sans Symbols 2',serif" font-size="35" fill="${white ? '#fffdf4' : '#202a23'}" stroke="#37372d" stroke-width=".5" paint-order="stroke">${escape(symbol)}</text>`);
+      lines.push(`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="central" font-family="'Segoe UI Symbol','Noto Sans Symbols 2',serif" font-size="35" fill="${white ? '#fffdf4' : '#202a23'}" stroke="#27372d" stroke-width="${white?2.5:.5}" paint-order="stroke">${escape(white?symbol.replace(/[♔-♙]/g,g=>String.fromCharCode(g.charCodeAt(0)+6)):symbol)}</text>`);
     } else {
       const ink = neutral ? '#34473b' : project.ui.sideColors?.[piece.side] || (white ? type.shape === 'xiangqi' ? '#a2392d' : '#2f6b63' : '#344138');
       const artwork = tokenArtwork(type.id,symbol,type.shape);

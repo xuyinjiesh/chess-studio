@@ -1,3 +1,4 @@
+import { useTableFit } from './useTableFit';
 import {Toolbox,categories} from './Toolbox';
 import {Assistant} from './Assistant';
 import {StudioMenu,type Brush} from './StudioMenu';
@@ -25,7 +26,7 @@ import { chooseBotMove } from './bot';
 import { BotSetup, BotStatus, botControlsSide, type BotOptions } from './BotControls';
 import { navigateGameHistory } from './bot-history';
 import type { SearchResult } from './bot-search';
-import { Room, type NetworkConfig, type RoomInfo } from './network';
+import { Room, type NetworkConfig, type RoomInfo, type Snapshot } from './network';
 import { useTheme, type ThemeMode, themeAccent, shortcutFor, isTypingTarget, SHORTCUTS, useBoardFit } from './interactions';
 
 const GalleryPage=lazy(()=>import('./Gallery').then(m=>({default:m.GalleryPage})));
@@ -42,7 +43,7 @@ function loadProject(){
   project.name='国际象棋变体';
   project.id=uid();
   project.board={...project.board,theme:'sage',light:'#eff1dc',dark:'#89aa92'};
-  return asVisual(project);
+  return validateProject(asVisual(project));
 }
 function entryPiece(project:Project){
   return project.pieces.find(p=>p.type==='n'&&p.side==='white')??project.pieces[0];
@@ -53,18 +54,30 @@ type Dialog='settings'|'room'|'code'|'help'|'templates'|'library'|'bot'|'publish
 export default function App(){
   const [galleryRoute,setGalleryRoute]=useState(()=>parseGalleryHash(location.hash));
   const inGallery=galleryRoute.page==='gallery';
-  const [project,setProject]=useState<Project>(loadProject);
+  // Online rooms own their game. The draft, local play and both undo stacks stay untouched.
+  const [draft,setProject]=useState<Project>(loadProject);
+  const [galleryRoomProject,setGalleryRoomProject]=useState<Project>();
+  const [online,setOnline]=useState<{project:Project;state:GameState;returnHash:string}>();
+  const project=online?.project??draft;
   const [library,setLibrary]=useState<Project[]>(loadLibrary);
-  const [state,setState]=useState<GameState>(()=>safeState(project));
-  const [playing,setPlaying]=useState(false),[tab,setTab]=useState<Tab>('pieces');
-  const [botOptions,setBotOptions]=useState<BotOptions|null>(null),[botPaused,setBotPaused]=useState(false),[botThinking,setBotThinking]=useState(false);
+  const [localState,setState]=useState<GameState>(()=>safeState(draft));
+  const state=online?.state??localState;
+  const [localPlay,setPlaying]=useState(false),[tab,setTab]=useState<Tab>('pieces');
+  const playing=!!online||localPlay;
+  const [localBot,setBotOptions]=useState<BotOptions|null>(null),[botPaused,setBotPaused]=useState(false),[botThinking,setBotThinking]=useState(false);
+  const botOptions=online?null:localBot;
   const [botError,setBotError]=useState(''),[botStats,setBotStats]=useState<SearchResult|null>(null);
   const botAbort=useRef<AbortController|null>(null);
-  const [tool,setTool]=useState('select'),[selected,setSelected]=useState<Cell|undefined>(()=>entryPiece(project)),[flipped,setFlipped]=useState(false),[zoom,setZoom]=useState(100);
+  const [tool,setTool]=useState('select'),[selected,setSelected]=useState<Cell|undefined>(()=>entryPiece(project)),[flipped,setFlipped]=useState(false),[editorZoom,setEditorZoom]=useState(100);
+  const [matchZoom,setMatchZoom]=useState(100);
   const { theme, mode: themeMode, setMode: setThemeMode } = useTheme();
   const [focused,setFocused]=useState(false),[invalid,setInvalid]=useState<{cell:Cell;sequence:number}>();
   const customPlay=useCustomPlay(project,state,playing&&!inGallery);
   const boardFit=useBoardFit(project.board.rows,project.board.cols,project.board.coordinates,!inGallery,hasPieceBoxes(project)||playing&&!!customPlay.view.zones?.length,project.board.pattern,project.board.hexLayout,playing);
+  const galleryMatch=!!online?.returnHash&&!inGallery;
+  useTableFit(boardFit.ref,galleryMatch);
+  const [zoom,setZoom]=galleryMatch ? [matchZoom,setMatchZoom] as const : [editorZoom,setEditorZoom] as const;
+  const maxZoom=galleryMatch?100:140;
   const focusButton=useRef<HTMLButtonElement>(null),lastFocus=useRef<HTMLElement|null>(null);
   const [activeBrush,setBrush]=useState<Brush>(()=>({type:entryPiece(project)?.type??project.pieceTypes[0].id,side:entryPiece(project)?.side??'white'}));
   const brush=project.pieceTypes.some(t=>t.id===activeBrush.type)?activeBrush:{...activeBrush,type:project.pieceTypes[0].id};
@@ -88,8 +101,12 @@ export default function App(){
   const toast=useCallback((text:string)=>{setNotification(text);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setNotification(''),4200);},[]);
   const closeDialog=useCallback(()=>setDialog(null),[]);
   useEffect(listenForBoardAudio,[]);
-  useEffect(()=>{const handle=()=>setGalleryRoute(parseGalleryHash(location.hash));window.addEventListener('hashchange',handle);return()=>window.removeEventListener('hashchange',handle);},[]);
-  useEffect(()=>{if(inGallery){cancelBot();setBotPaused(true);setDialog(null);setPromotion(null);setFocused(false);setProjectMenuOpen(false);setNotification('');}},[inGallery]);
+  useEffect(()=>{const handle=()=>{
+    if(roomRef.current&&!current.current.room)roomRef.current.close();
+    setGalleryRoomProject(undefined);
+    setGalleryRoute(parseGalleryHash(location.hash));
+  };window.addEventListener('hashchange',handle);return()=>window.removeEventListener('hashchange',handle);},[]);
+  useEffect(()=>{if(inGallery){if(!current.current.room){cancelBot();setBotPaused(true);}setDialog(null);setPromotion(null);setFocused(false);setProjectMenuOpen(false);setNotification('');}},[inGallery]);
   useEffect(()=>{
     if(!projectMenuOpen)return;
     const dismiss=(event:Event)=>{if(!projectMenu.current?.contains(event.target as Node))setProjectMenuOpen(false);};
@@ -112,14 +129,17 @@ export default function App(){
     setDialog(next);
     setProjectMenuOpen(false);
   }
-  function copyGalleryProject(source:Project,nextDialog:Dialog=null){
+  function copyGalleryProject(source:Project,type?:string){
     if(room||joining){toast('请先离开联机房间，再复制作品。');return;}
     try{
       const draft=validateProject(project),copy={...validateProject(source),id:uid(),name:source.name.slice(0,55)+' · 副本'};
-      const next=[copy,draft,...library.filter(p=>p.id!==draft.id)].slice(0,20);
+      const next=[copy,draft,...library.filter(p=>p.id!==draft.id)];
       localStorage.setItem(LIBRARY,JSON.stringify(next));setLibrary(next);update(copy);
-      setBrush({type:copy.pieceTypes[0].id,side:'white'});setRegion('');setTab('board');setTool('select');setPanel('properties');openEditor(nextDialog);
-      toast(nextDialog==='room'?'已载入作品，创建房间即可邀请朋友。原草稿已保存在「我的作品」中。':'已创建作品副本，原草稿已保存在「我的作品」中。');
+      const kind=type??(isVisual(copy)?entryPiece(copy)?.type:undefined);
+      const piece=copy.pieces.find(p=>p.type===kind&&p.side==='white')??copy.pieces.find(p=>p.type===kind);
+      setBrush({type:kind??copy.pieceTypes[0].id,side:piece?.side??'white'});setSelected(piece);
+      setRegion('');setTab(kind?'pieces':'board');setTool('select');setPanel('properties');openEditor();
+      toast('已创建作品副本，原草稿已保存在「我的作品」中。');
     }catch(error){toast('复制失败：'+(error as Error).message);}
   }
   function cancelBot(){botAbort.current?.abort();botAbort.current=null;setBotThinking(false);current.current.revision++;}
@@ -139,21 +159,33 @@ export default function App(){
     })();},180);
     return()=>{clearTimeout(timer);abort.abort();if(botAbort.current===abort)botAbort.current=null;};
   },[inGallery,playing,room,joining,botOptions,botPaused,state,project]);
+  const skipInitialSave=useRef(Boolean(roomCode)||inGallery);
   useEffect(()=>{
+    // Opening an invite in another tab must not write an older draft over the editor's latest changes.
+    if(skipInitialSave.current){skipInitialSave.current=false;return;}
     setSaved(false);
     const timeout=setTimeout(()=>{
       try{
-        localStorage.setItem(STORAGE,JSON.stringify(project));
+        localStorage.setItem(STORAGE,JSON.stringify(draft));
         setSaved(true);setStorageError(false);
       }catch{setStorageError(true);}
     },450);
     return ()=>clearTimeout(timeout);
-  },[project]);
-  useEffect(()=>()=>{roomRef.current?.close();clearTimeout(toastTimer.current);},[]);
+  },[draft]);
+  useEffect(()=>()=>{const c=roomRef.current;roomRef.current=null;c?.close();clearTimeout(toastTimer.current);},[]);
   useEffect(()=>{if(!playing)setFocused(false);},[playing]);
   useEffect(()=>{if(!invalid)return;const timeout=setTimeout(()=>setInvalid(undefined),450);return()=>clearTimeout(timeout);},[invalid]);
   useEffect(()=>{if(!focused)return;setProjectMenuOpen(false);lastFocus.current=document.activeElement as HTMLElement;focusButton.current?.focus();return()=>{if(lastFocus.current?.isConnected)lastFocus.current.focus();};},[focused]);
-  useEffect(()=>{if(roomCode&&!inGallery){setDialog('room');const search=new URLSearchParams(location.search);if(search.get('mode')==='server')setNetwork(n=>({...n,mode:'server',server:search.get('server')||n.server}));}},[]);
+  useEffect(()=>{
+    if(!roomCode)return;
+    const url=new URL(location.href),search=url.searchParams;
+    const server=search.get('server');
+    if(search.get('mode')==='server')setNetwork(n=>({...n,mode:'server',server:server||n.server}));
+    // Invitations are single-use navigation, not part of the work's share URL.
+    for(const key of ['room','mode','server'])search.delete(key);
+    history.replaceState(history.state,'',url);
+    setDialog('room');
+  },[]);
   function update(p:Project){
     if(p===project)return;
     if(current.current.room){toast('请先离开房间，再修改项目。');return;}
@@ -180,7 +212,7 @@ export default function App(){
     setDialog(null);
     toast(`已打开「${savedProject.name}」。`);
   }
-  function save(){try{const p=validateProject(project);const list=[p,...library.filter(x=>x.id!==p.id)].slice(0,20);localStorage.setItem(STORAGE,JSON.stringify(p));localStorage.setItem(LIBRARY,JSON.stringify(list));setLibrary(list);setSaved(true);toast('项目已保存到「我的作品」。');}catch(error){toast(`保存失败：${(error as Error).message}`);}}
+  function save(){if(online||joining){toast('联机对局不会写入我的作品。');return;}try{const p=validateProject(project);const list=[p,...library.filter(x=>x.id!==p.id)];localStorage.setItem(STORAGE,JSON.stringify(p));localStorage.setItem(LIBRARY,JSON.stringify(list));setLibrary(list);setSaved(true);toast('项目已保存到「我的作品」。');}catch(error){toast(`保存失败：${(error as Error).message}`);}}
   function exportProject(){try{const p=validateProject(project);const blob=new Blob([JSON.stringify(p,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${p.name.replace(/[<>:"/\\|?*]/g,'-')}.qijing.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('完整项目已导出，包含棋盘、棋子、区域、规则与界面设置。');}catch(error){toast((error as Error).message);}}
   async function importFile(file?:File){if(!file)return;if(room){toast('请先离开房间，再导入项目。');return;}try{if(file.size>500000)throw new Error('项目文件不能超过 500 KB。');const p=validateProject(JSON.parse(await file.text()));update(p);setBrush({type:p.pieceTypes[0].id,side:'white'});setRegion('');setTool('select');setPanel('properties');setTab('pieces');toast(`已导入「${p.name}」。${p.rules.engine==='custom'?'自定义代码将在试玩时运行。':''}`);}catch(error){toast(`导入失败：${(error as Error).message}`);}finally{if(fileRef.current)fileRef.current.value='';}}
   function undo(redo=false){
@@ -213,7 +245,7 @@ export default function App(){
       else if(action==='undo'||action==='redo')undo(action==='redo');
       else if(action==='flip')setFlipped(f=>!f);else if(action==='theme')setThemeMode(theme==='dark'?'light':'dark');
       else if(action==='focus')setFocused(f=>!f);else if(action==='play')start();else if(action==='help')setDialog('help');
-      else if(action==='zoom-in')setZoom(z=>Math.min(140,z+10));else if(action==='zoom-out')setZoom(z=>Math.max(60,z-10));else if(action==='zoom-reset')setZoom(100);
+      else if(action==='zoom-in')setZoom(z=>Math.min(maxZoom,z+10));else if(action==='zoom-out')setZoom(z=>Math.max(60,z-10));else if(action==='zoom-reset')setZoom(100);
       else if(!playing&&!room){
         if(['select','place','erase','region'].includes(action)){setTool(action);if(action==='place'||action==='region'){setTab(action==='place'?'pieces':'regions');setPanel('properties');}}
         else if(action==='delete'&&selected&&project.pieces.some(p=>sameCell(p,selected))){update({...project,pieces:project.pieces.filter(p=>!sameCell(p,selected))});}
@@ -231,19 +263,30 @@ export default function App(){
     }catch(error){toast('无法开始：'+(error as Error).message);}
   }
   function start(){
-    if(room||joining){toast('请先离开房间，再返回编辑。');return;}
+    if(room||joining){setDialog('room');return;}
     if(playing){cancelBot();setPlaying(false);current.current.playing=false;
       setSelected(tab==='pieces'?project.pieces.find(p=>p.side===brush.side&&p.type===brush.type):undefined);
       setNotification('');setTool('select');setPromotion(null);return;}
     beginLocal(null);
   }
   async function performMove(move:Move,side?:Side,revision?:number,signal?:AbortSignal){
-    const before={...current.current};
+    const before={...current.current},connection=roomRef.current;
     if(busy.current)throw new Error('上一步正在处理，请稍后。');
     if(side&&side!==before.state.turn)throw new Error('尚未轮到你落子。');
     if(revision!==undefined&&revision!==before.revision)throw new Error('棋局已经更新，请重新落子。');
     busy.current=true;
-    try{if(signal?.aborted)throw new DOMException('已取消','AbortError');const next=await applyMove(before.project,before.state,move,signal);if(signal?.aborted||current.current.revision!==before.revision)throw new Error('棋局已更新，此次走子未应用。');gamePast.current.push(clone(before.state));gameFuture.current=[];setState(next);setSelected(undefined);current.current={...current.current,state:next,revision:before.revision+1};playMoveSound(before.state,next);roomRef.current?.broadcast({project:before.project,state:next,revision:current.current.revision});if(next.winner)toast(next.winner==='draw'?'本局和棋。':`${sideLabel(before.project,next.winner)}获胜！`);}finally{busy.current=false;}
+    try{
+      if(signal?.aborted)throw new DOMException('已取消','AbortError');
+      const next=await applyMove(before.project,before.state,move,signal);
+      if(signal?.aborted||current.current.revision!==before.revision||connection!==roomRef.current)throw new Error('棋局已更新，此次走子未应用。');
+      if(before.room)setOnline(game=>game&&{...game,state:next});
+      else {gamePast.current.push(clone(before.state));gameFuture.current=[];setState(next);}
+      setSelected(undefined);
+      current.current={...current.current,state:next,revision:before.revision+1};
+      playMoveSound(before.state,next);
+      connection?.broadcast({project:before.project,state:next,revision:current.current.revision});
+      if(next.winner)toast(next.winner==='draw'?'本局和棋。':sideLabel(before.project,next.winner)+'获胜！');
+    }finally{busy.current=false;}
   }
   async function submitMove(move:Move){try{if(!room&&botControlsSide(botOptions,current.current.state.turn))throw new Error('当前由电脑走子，可先暂停或改为双人操作。');if(room&&!room.host){if(room.side==='spectator')throw new Error('你正在观战。');if(room.side!==state.turn)throw new Error('尚未轮到你落子。');roomRef.current?.requestMove(move,current.current.revision);setSelected(undefined);return;}await performMove(move,room?.side==='white'?'white':undefined);}catch(error){setInvalid({cell:move.from||move.to,sequence:performance.now()});toast((error as Error).message);}}
   function tryMove(move:Move){if(!customPlay.ready)return;if(!room&&botControlsSide(botOptions,state.turn)){toast('当前由电脑走子。');return;}move=customPlay.prepareMove(move);const piece=move.from&&state.pieces.find(p=>sameCell(p,move.from!));if(project.rules.engine==='chess'&&piece?.type==='p'&&(move.to.row===0||move.to.row===7)){setPromotion(move);return;}void submitMove(move);}
@@ -322,8 +365,118 @@ export default function App(){
     if(matchMedia('(max-width: 820px)').matches)sidePanel.current?.scrollIntoView({block:'start'});
   }
   function drop(from:Cell,to:Cell){if(playing){if(room&&room.side!==state.turn){toast('尚未轮到你落子。');return;}tryMove({from,to});return;}if(room)return;const piece=project.pieces.find(p=>sameCell(p,from));if(!piece||sameCell(from,to))return;update({...project,pieces:project.pieces.filter(p=>!sameCell(p,to)).map(p=>p.id===piece.id?{...p,...to}:p)});setSelected(to);setBrush({type:piece.type,side:piece.side});setTab('pieces');setPanel('properties');playBoardSound('place');}
-  function resetGame(){if(room&&!room.host){toast('只有房主可以重新开始。');return;}try{const next=initialState(project);cancelBot();setBotPaused(false);setBotError('');setBotStats(null);setPromotion(null);setState(next);setSelected(undefined);gamePast.current=[];gameFuture.current=[];current.current={...current.current,state:next,revision:current.current.revision+1};roomRef.current?.broadcast({project,state:next,revision:current.current.revision});toast('棋局已重置。');}catch(error){toast((error as Error).message);}}
-  async function connectRoom(join=false){cancelBot();setBotOptions(null);setBotError('');setPromotion(null);setJoining(true);setNetworkError('');let connection:Room|null=null,receivedSnapshot=false;try{if(!join){validateProject(project);const next=initialState(project);setState(next);current.current={...current.current,state:next,revision:current.current.revision+1};}roomRef.current?.close();connection=new Room(network,{snapshot:()=>({project:current.current.project,state:current.current.state,revision:current.current.revision}),update:s=>{if(receivedSnapshot&&s.revision>current.current.revision&&s.project.id===current.current.project.id&&s.state.history.length===current.current.state.history.length+1)playMoveSound(current.current.state,s.state);receivedSnapshot=true;setProject(s.project);setState(s.state);setPlaying(true);setSelected(undefined);current.current={...current.current,...s};},info:r=>{setRoom(r);current.current.room=r;},error:message=>{toast(message);setNetworkError(message);},move:performMove});roomRef.current=connection;await connection.open(join?roomCode:undefined);setPlaying(true);setSelected(undefined);gamePast.current=[];gameFuture.current=[];toast(join?'已加入房间。':'房间已创建，分享房间码邀请朋友。');}catch(error){connection?.close();roomRef.current=null;setNetworkError((error as Error).message);}finally{setJoining(false);}}
+  function resetGame(){
+    if(room&&!room.host){toast('只有房主可以重新开始。');return;}
+    try{
+      const next=initialState(project);
+      setPromotion(null);
+      if(online)setOnline({...online,state:next});
+      else {
+        cancelBot();setBotPaused(false);setBotError('');setBotStats(null);
+        setState(next);gamePast.current=[];gameFuture.current=[];
+      }
+      setSelected(undefined);
+      current.current={...current.current,state:next,revision:current.current.revision+1};
+      roomRef.current?.broadcast({project,state:next,revision:current.current.revision});
+      toast('棋局已重置。');
+    }catch(error){toast((error as Error).message);}
+  }
+  function openGalleryRoom(source:Project){
+    if(room||joining){toast('请先离开联机房间，再打开其他作品。');return;}
+    setGalleryRoomProject(source);
+    setNetworkError('');
+    setDialog('room');
+  }
+  function closeRoomDialog(){
+    if(joining)roomRef.current?.close();
+    if(!room){setGalleryRoomProject(undefined);setRoomCode('');}
+    setDialog(null);
+  }
+  function leaveRoom(){
+    roomRef.current?.close();
+    toast('已离开房间。');
+  }
+  function showRoomRoute(hash:string){
+    const url=new URL(location.href);
+    url.hash=hash;
+    history.replaceState(history.state,'',url);
+    setGalleryRoute(parseGalleryHash(hash));
+    window.scrollTo(0,0);
+  }
+  async function connectRoom(join=false){
+    if(roomRef.current||joining)return;
+    const source=galleryRoomProject??draft;
+    const returnHash=inGallery?location.hash:'';
+    const selection=selected;
+    cancelBot();
+    setPromotion(null);
+    setJoining(true);
+    setNetworkError('');
+    let active=false;
+    let first:Snapshot|undefined;
+    let roster:RoomInfo|null=null;
+    const connection=new Room(network,{
+      snapshot:()=>active
+        ?{project:current.current.project,state:current.current.state,revision:current.current.revision}
+        :first!,
+      update:s=>{
+        if(roomRef.current!==connection)return;
+        if(!active){first=s;return;}
+        const prev=current.current;
+        if(s.revision>prev.revision&&s.project.id===prev.project.id&&s.state.history.length===prev.state.history.length+1)playMoveSound(prev.state,s.state);
+        current.current={...prev,...s};
+        setOnline({project:s.project,state:s.state,returnHash});
+        setSelected(undefined);
+        setPromotion(null);
+      },
+      info:r=>{
+        if(roomRef.current!==connection)return;
+        roster=r;
+        if(!active)return;
+        setRoom(r);
+        current.current.room=r;
+        if(!r){
+          // Discard only the transient game, including any in-flight move.
+          roomRef.current=null;
+          current.current.revision++;
+          setOnline(undefined);
+          setSelected(selection);
+          setPanel(panel);
+          setPromotion(null);
+          setDialog(null);
+          if(returnHash)showRoomRoute(returnHash);
+        }
+      },
+      error:message=>{if(roomRef.current===connection){toast(message);setNetworkError(message);}},
+      move:async(move,side,revision)=>{
+        if(!active||roomRef.current!==connection)throw new Error('房间已关闭。');
+        await performMove(move,side,revision);
+      },
+    });
+    roomRef.current=connection;
+    try{
+      if(!join){
+        const hostProject=validateProject(source);
+        first={project:hostProject,state:initialState(hostProject),revision:0};
+      }
+      await connection.open(join?roomCode:undefined);
+      if(!first||!roster||roomRef.current!==connection)throw new Error('尚未收到有效棋局，请重试。');
+      active=true;
+      if(returnHash)showRoomRoute('');
+      setGalleryRoomProject(undefined);
+      current.current={...current.current,...first,playing:true,room:roster};
+      setOnline({project:first.project,state:first.state,returnHash});
+      setRoomCode('');
+      setRoom(roster);
+      setPanel('properties');
+      setSelected(undefined);
+      toast(join?'已加入房间。':'房间已创建，分享房间码邀请朋友。');
+    }catch(error){
+      connection.close();
+      roomRef.current=null;
+      setNetworkError((error as Error).message);
+    }finally{setJoining(false);}
+  }
   async function copy(text:string){try{await navigator.clipboard.writeText(text);toast('已复制到剪贴板。');}catch{toast('浏览器未允许复制，请手动选中文本复制。');}}
   function openCode(){setCode(isVisual(project)?CUSTOM_CODE:project.rules.code);setCodeError('');setDialog('code');}
   async function testCode(){setCodeTesting(true);setCodeError('');try{const p={...project,rules:{...project.rules,engine:'custom' as const,visual:undefined,code}};const testState=safeState(p);const piece=testState.pieces.find(p=>p.side===testState.turn);const move:Move={from:piece?{row:piece.row,col:piece.col}:undefined,to:{row:piece?Math.max(0,piece.row-1):0,col:piece?.col||0}};const result=await runRule(code,testState,move,p);setCodeError(result.valid?'✓ 沙箱执行成功，测试走子通过。':`✓ 沙箱执行成功；测试走子被规则拒绝：${result.message||'不合法'}`);}catch(error){setCodeError(`错误：${(error as Error).message}`);}finally{setCodeTesting(false);}}
@@ -353,14 +506,14 @@ export default function App(){
     if(tool!=='select'&&chosen?.type===brush.type&&chosen.side===brush.side)setTool('select');
   }
   const propertyLabel=categories.find(c=>c.id===tab)!.name;
-  return <div className={`app studio ${usesRedSide(project)?'red-side':''} ${!inGallery&&playing?'is-playing':''} ${focused&&!inGallery?'focus-mode':''}`} style={{'--accent':themeAccent(project.ui.accent,theme)} as CSSProperties}>
+  return <div className={`app studio ${galleryMatch?'gallery-match':''} ${usesRedSide(project)?'red-side':''} ${!inGallery&&playing?'is-playing':''} ${focused&&!inGallery?'focus-mode':''}`} style={{'--accent':themeAccent(project.ui.accent,theme)} as CSSProperties}>
     <header className="app-header">
       <span className="brand"><span className="brand-icon" aria-hidden="true"><PieceIcon type="n"/></span><span>棋局工坊</span></span>
       {inGallery?<nav className="top-nav" aria-label="主导航">
-        <button className={!inGallery?'active':''} aria-current={!inGallery?'page':undefined} onClick={()=>openEditor()}>编辑器</button>
+        <button className={!inGallery?'active':''} aria-current={!inGallery?'page':undefined} onClick={()=>openEditor()}>{online?'返回联机':'编辑器'}</button>
         <button className={inGallery?'active':''} aria-current={inGallery?'page':undefined} onClick={()=>{location.hash=galleryHash();}}>作品广场</button>
       </nav>:<div className="project-heading">
-          <div className="project-menu" ref={projectMenu}>
+          {online?<span className="project-picker project-breadcrumb"><strong>{project.name}</strong></span>:<><div className="project-menu" ref={projectMenu}>
             <button ref={projectMenuButton} className="project-picker project-breadcrumb" aria-label="项目" title="项目菜单 · 模板、保存、导入与导出" aria-expanded={projectMenuOpen} onClick={()=>setProjectMenuOpen(open=>!open)}><strong>{project.name||"未命名项目"}</strong><ChevronDown size={13}/></button>
             {projectMenuOpen&&<div className="project-menu-items" role="group" aria-label="项目操作">
               <button onClick={()=>runProjectAction(()=>setDialog('templates'))} disabled={!!room||joining}><Grid2X2 size={16}/>模板库</button>
@@ -373,7 +526,7 @@ export default function App(){
           </div>
           <span className={`save-status ${storageError?'error':''}`} title={storageError?'本地存储已满':saved?'已自动保存':'保存中…'}>
             <span className="status-dot"/><span className="save-status-label">{storageError?'本地存储已满':saved?'已自动保存':'保存中…'}</span>
-          </span>
+          </span></>}
         </div>}
       <div className="header-end">
 
@@ -389,12 +542,12 @@ export default function App(){
         </div>
       </div>
       {!inGallery&&<div className="project-actions">
-          <button className="button play-option" disabled={!!room||joining} onClick={()=>setDialog('bot')} aria-label="人机对弈" title="人机对弈"><Monitor size={16}/><span>人机对弈</span></button>
-          <button className="button play-option" onClick={()=>setDialog('room')} aria-label="联机房间" title={room?`联机房间 · ${room.players.length} 人在线`:'联机房间'}><Users size={16}/><span>联机房间</span>{room&&<i className="online-dot"/>}</button>
-          <button className="button primary" onClick={start} title="切换编辑 / 试玩 · Space">{playing?<Square size={14}/>:<Play size={15}/>}<span>{playing?'返回编辑':'开始试玩'}</span></button>
+          {!online&&<button className="button play-option" disabled={!!room||joining} onClick={()=>setDialog('bot')} aria-label="人机对弈" title="人机对弈"><Monitor size={16}/><span>人机对弈</span></button>}
+          <button className={online?"button primary":"button play-option"} onClick={()=>{setNetworkError('');setDialog('room');}} aria-label="联机房间" title={room?`联机房间 · ${room.players.length} 人在线`:'联机房间'}><Users size={16}/><span>联机房间</span>{room&&<i className="online-dot"/>}</button>
+          {!online&&<button className="button primary" onClick={start} title="切换编辑 / 试玩 · Space">{playing?<Square size={14}/>:<Play size={15}/>}<span>{playing?'返回编辑':'开始试玩'}</span></button>}
         </div>}
     </header>
-    {galleryRoute.page==='gallery'?<Suspense fallback={<main className="gallery-page gallery-empty" role="status">正在打开作品广场…</main>}><GalleryPage route={galleryRoute} onCopy={copyGalleryProject} onOnline={source=>copyGalleryProject(source,'room')}/></Suspense>:<main className="workspace">
+    {galleryRoute.page==='gallery'?<Suspense fallback={<main className="gallery-page gallery-empty" role="status">正在打开作品广场…</main>}><GalleryPage route={galleryRoute} onCopy={copyGalleryProject} onOnline={openGalleryRoom}/></Suspense>:<main className="workspace">
       <div className="editor-body">
 
         {!playing&&<Toolbox project={project} tab={tab} brush={brush} onTab={selectTab} choose={chooseBrush} add={addType} help={()=>setDialog('help')} templates={()=>setDialog('templates')}/>}
@@ -441,7 +594,7 @@ export default function App(){
               <div className="floating-toolbar board-zoom" role="group" aria-label="棋盘缩放">
                 <button aria-label="缩小棋盘" title="缩小棋盘 · −" disabled={zoom<=60} onClick={()=>setZoom(z=>Math.max(60,z-10))}><Minus size={15}/></button>
                 <button className="zoom-reset" title="还原显示比例 · 0" aria-label={`还原显示比例（当前 ${zoom}%）`} onClick={()=>setZoom(100)}>{zoom}%</button>
-                <button aria-label="放大棋盘" title="放大棋盘 · +" disabled={zoom>=140} onClick={()=>setZoom(z=>Math.min(140,z+10))}><ZoomIn size={15}/></button>
+                <button aria-label="放大棋盘" title="放大棋盘 · +" disabled={zoom>=maxZoom} onClick={()=>setZoom(z=>Math.min(maxZoom,z+10))}><ZoomIn size={15}/></button>
               </div>
             </div>
 
@@ -490,10 +643,10 @@ export default function App(){
     <StudioMenu project={project} gallery={inGallery} playing={playing} locked={!!room||joining} brush={brush} store={piece=>store(piece,piece.side)} update={update} select={inspect} place={place} flip={()=>setFlipped(v=>!v)} start={start} undo={undo} save={save} toast={toast} editor={()=>openEditor()} assistant={openAI}/>
     <input type="file" accept=".json,application/json" ref={fileRef} hidden onChange={e=>void importFile(e.target.files?.[0])}/>
     {notification&&<div className="toast" role="status"><Check size={17}/><span>{notification}</span><button aria-label="关闭提示" onClick={()=>setNotification('')}><X size={14}/></button></div>}
-    {dialog==='publish'&&<Suspense fallback={null}><PublishDialog project={project} onClose={closeDialog}/></Suspense>}
+    {dialog==='publish'&&<Suspense fallback={null}><PublishDialog project={project} currentPieces={playing?state.pieces:undefined} onClose={closeDialog}/></Suspense>}
     {dialog==='bot'&&<BotSetup project={project} options={botOptions} onClose={closeDialog} onStart={beginLocal}/>}
     {dialog==='settings'&&<Modal title="连接你的 AI 模型" subtitle="支持兼容 Chat Completions 的云端接口与本地模型服务。" onClose={closeDialog}><div className="modal-body"><label className="field-label">API 地址<input placeholder="https://your-api.example.com/v1" value={aiSettings.endpoint||''} onChange={e=>setAISettings({...aiSettings,endpoint:e.target.value})}/></label><label className="field-label">模型名称<input placeholder="输入服务商提供的模型 ID" value={aiSettings.model||''} onChange={e=>setAISettings({...aiSettings,model:e.target.value})}/></label><label className="field-label">API Key <small>本地无鉴权服务可留空</small><input type="password" autoComplete="off" placeholder="sk-…" value={aiSettings.key} onChange={e=>setAISettings({...aiSettings,key:e.target.value})}/></label><div className="info-note"><ShieldCheck size={18}/><p>请求由浏览器直接发送到你指定的接口；该接口需支持跨域（CORS）。密钥仅保存在当前页面内存中，刷新即清除。当前项目与设计描述会发送给该模型。</p></div><button className="button primary full" onClick={()=>{if(!aiSettings.endpoint||!aiSettings.model){toast('请填写 API 地址和模型名称。');return;}try{localStorage.setItem('qijing-ai-config',JSON.stringify({endpoint:aiSettings.endpoint,model:aiSettings.model}));}catch{/* key is never persisted */}setDialog(null);setPanel('ai');toast('模型配置已更新。');}}><Check size={16}/>保存配置</button></div></Modal>}
-    {dialog==='room'&&<Modal title={room?'一起下盘好棋':'让棋局，连接彼此。'} subtitle={room?'分享房间码，邀请朋友加入这场对局。':'由房主浏览器处理规则，落子实时同步。'} onClose={closeDialog}><div className="modal-body">{room?<><div className="room-code"><span>房间码</span><strong>{room.code}</strong><button className="icon-button" aria-label="复制房间码" onClick={()=>void copy(room.code)}><Copy size={18}/></button></div><div className="room-transport"><Wifi size={14}/>{room.mode==='p2p'?'WebRTC 点对点连接':'自定义 WebSocket 服务器'}<span>{room.host?'你是房主':sideName(room.side)}</span></div><div className="players-list">{room.players.map((p,i)=><div key={p.id}><span className={`player-avatar ${p.side}`}><Users size={16}/></span><strong>{p.name}</strong><span>{i===0?'房主 · ':''}{sideName(p.side)}</span></div>)}{room.players.length===1&&<div className="waiting-player"><LoaderCircle size={17}/><span>等待朋友加入……</span></div>}</div><button className="button full" onClick={()=>{const url=new URL(location.origin+location.pathname);url.searchParams.set('room',room.code);if(room.mode==='server'){url.searchParams.set('mode','server');url.searchParams.set('server',network.server);}void copy(url.toString());}}><Copy size={15}/>复制邀请链接</button><p className="muted tiny">房间最多 8 人；房主执{sideName('white')}，首位加入者执{sideName('black')}，其他人观战。房主关闭页面后房间结束。</p><button className="button danger full" onClick={()=>{roomRef.current?.close();roomRef.current=null;setDialog(null);toast('已离开房间，棋局保留在本地。');}}>离开房间</button></>:<><label className="field-label">你的昵称<input maxLength={20} value={network.name} onChange={e=>setNetwork({...network,name:e.target.value})}/></label><div className="segmented"><button className={network.mode==='p2p'?'active':''} onClick={()=>setNetwork({...network,mode:'p2p'})}><Wifi size={15}/>房主托管</button><button className={network.mode==='server'?'active':''} onClick={()=>setNetwork({...network,mode:'server'})}><Monitor size={15}/>指定服务器</button></div>{network.mode==='server'?<label className="field-label">WebSocket 服务器地址<input value={network.server} placeholder="wss://your-server.example.com" onChange={e=>setNetwork({...network,server:e.target.value})}/><small>使用项目内 server/relay.mjs 启动，生产环境需 WSS。</small></label>:<><p className="muted small">默认通过 PeerJS 公共信令服务建立 WebRTC 连接。部分网络需要自备 TURN 服务，或切换到指定服务器。</p><details className="advanced-settings"><summary>自定义信令 / TURN 服务</summary><label className="field-label">PeerServer 地址<input value={network.signal} placeholder="留空使用公共信令服务" onChange={e=>setNetwork({...network,signal:e.target.value})}/></label><label className="field-label">ICE servers JSON<textarea rows={3} placeholder={'[{"urls":"turn:your-server:3478","username":"user","credential":"…"}]'} value={network.iceServers} onChange={e=>setNetwork({...network,iceServers:e.target.value})}/></label></details></>}{networkError&&<p className="error-box">{networkError}</p>}<button className="button primary full" disabled={joining} onClick={()=>void connectRoom()}>{joining?<LoaderCircle className="spin" size={16}/>:<Plus size={17}/>}用当前项目创建房间</button><div className="or-divider"><span>或加入已有房间</span></div><div className="join-row"><input aria-label="房间码" placeholder="输入房间码" maxLength={12} value={roomCode} onChange={e=>setRoomCode(e.target.value.toUpperCase())}/><button className="button" disabled={joining||roomCode.trim().length<6} onClick={()=>void connectRoom(true)}>加入<ChevronRight size={14}/></button></div>{joining&&<button className="text-button" onClick={()=>roomRef.current?.close()}>取消连接</button>}</>}</div></Modal>}
+    {dialog==='room'&&<Modal title={room?'一起下盘好棋':galleryRoomProject?galleryRoomProject.name+' · 联机游玩':roomCode?'加入朋友的房间':'联机房间'} subtitle={room?'分享房间码，邀请朋友加入这场对局。':galleryRoomProject?'临时载入作品，离开后返回介绍页。':'联机对局独立运行，保留编辑器中的草稿。'} onClose={closeRoomDialog}><div className="modal-body">{room?<><div className="room-code"><span>房间码</span><strong>{room.code}</strong><button className="icon-button" aria-label="复制房间码" onClick={()=>void copy(room.code)}><Copy size={18}/></button></div><div className="room-transport"><Wifi size={14}/>{room.mode==='p2p'?'WebRTC 点对点连接':'自定义 WebSocket 服务器'}<span>{room.host?'你是房主':sideName(room.side)}</span></div><div className="players-list">{room.players.map((p,i)=><div key={p.id}><span className={`player-avatar ${p.side}`}><Users size={16}/></span><strong>{p.name}</strong><span>{i===0?'房主 · ':''}{sideName(p.side)}</span></div>)}{room.players.length===1&&<div className="waiting-player"><LoaderCircle size={17}/><span>等待朋友加入……</span></div>}</div><button className="button full" onClick={()=>{const url=new URL(location.origin+location.pathname);url.searchParams.set('room',room.code);if(online?.returnHash)url.hash=online.returnHash;if(room.mode==='server'){url.searchParams.set('mode','server');url.searchParams.set('server',network.server);}void copy(url.toString());}}><Copy size={15}/>复制邀请链接</button><p className="muted tiny">房间最多 8 人；房主执{sideName('white')}，首位加入者执{sideName('black')}，其他人观战。房主关闭页面后房间结束。</p><button className="button danger full" onClick={leaveRoom}>离开房间</button></>:<><label className="field-label">你的昵称<input maxLength={20} value={network.name} onChange={e=>setNetwork({...network,name:e.target.value})}/></label><div className="segmented"><button className={network.mode==='p2p'?'active':''} onClick={()=>setNetwork({...network,mode:'p2p'})}><Wifi size={15}/>房主托管</button><button className={network.mode==='server'?'active':''} onClick={()=>setNetwork({...network,mode:'server'})}><Monitor size={15}/>指定服务器</button></div>{network.mode==='server'?<label className="field-label">WebSocket 服务器地址<input value={network.server} placeholder="wss://your-server.example.com" onChange={e=>setNetwork({...network,server:e.target.value})}/><small>使用项目内 server/relay.mjs 启动，生产环境需 WSS。</small></label>:<><p className="muted small">默认通过 PeerJS 公共信令服务建立 WebRTC 连接。部分网络需要自备 TURN 服务，或切换到指定服务器。</p><details className="advanced-settings"><summary>自定义信令 / TURN 服务</summary><label className="field-label">PeerServer 地址<input value={network.signal} placeholder="留空使用公共信令服务" onChange={e=>setNetwork({...network,signal:e.target.value})}/></label><label className="field-label">ICE servers JSON<textarea rows={3} placeholder={'[{"urls":"turn:your-server:3478","username":"user","credential":"…"}]'} value={network.iceServers} onChange={e=>setNetwork({...network,iceServers:e.target.value})}/></label></details></>}{networkError&&<p className="error-box">{networkError}</p>}{(!inGallery||galleryRoomProject)&&<><button className="button primary full" disabled={joining} onClick={()=>void connectRoom()}>{joining?<LoaderCircle className="spin" size={16}/>:<Plus size={17}/>}{galleryRoomProject?'创建房间':'用当前项目创建房间'}</button><div className="or-divider"><span>或加入已有房间</span></div></>}<div className="join-row"><input aria-label="房间码" placeholder="输入房间码" maxLength={12} value={roomCode} onChange={e=>setRoomCode(e.target.value.toUpperCase())}/><button className="button" disabled={joining||roomCode.trim().length<6} onClick={()=>void connectRoom(true)}>加入<ChevronRight size={14}/></button></div>{joining&&<button className="text-button" onClick={()=>roomRef.current?.close()}>取消连接</button>}</>}</div></Modal>}
     {dialog==='code'&&<Modal title="用代码，定义每一步。" subtitle={isVisual(project)?"这里从示例脚本开始。应用脚本将替换可视化走法、触发器及手牌配置。":"规则在隔离 Worker 中执行，可读取棋盘、棋子、区域与自定义状态。"} onClose={closeDialog} wide><div className="code-dialog-body"><div className="code-file"><Code2 size={15}/>rules.js<span>JavaScript</span><span className="sandbox-badge"><ShieldCheck size={12}/>隔离沙箱 · 2s 超时</span></div><textarea className="code-editor" spellCheck={false} aria-label="JavaScript 规则代码" value={code} onChange={e=>setCode(e.target.value)} onKeyDown={e=>{if(e.key==='Tab'){e.preventDefault();const input=e.currentTarget,start=input.selectionStart,end=input.selectionEnd;setCode(code.slice(0,start)+'  '+code.slice(end));requestAnimationFrame(()=>{input.selectionStart=input.selectionEnd=start+2;});}}}/><div className="code-help"><code>onMove(state, move, project)</code><span>返回 <code>{'{ valid, pieces, turn, winner?, data?, message? }'}</code></span></div>{codeError&&<p className={codeError.startsWith('✓')?'success-box':'error-box'}>{codeError}</p>}<div className="modal-actions"><button className="button" disabled={codeTesting} onClick={()=>void testCode()}>{codeTesting?<LoaderCircle size={15} className="spin"/>:<Play size={15}/>}运行示例走子</button><button className="button" disabled={codeTesting} onClick={()=>void testBotCode()}><Monitor size={15}/>测试电脑走子</button><button className="button primary" disabled={!canEdit} onClick={()=>{if(code.length>200000){setCodeError('代码不能超过 200,000 字符。');return;}update({...project,ui:{...project.ui,handSides:undefined},rules:{...project.rules,engine:'custom',visual:undefined,code}});setDialog(null);toast('已应用自定义规则，开始试玩即可运行。');}}><Check size={16}/>应用规则</button></div><p className="muted tiny">不提供 DOM、存储或网络访问。示例运行仅验证一次走子；完整行为请在试玩中检查。自定义胜负、回合状态可存入 state.data。人机对弈可在同一代码中添加 getLegalMoves(state, project) 和 evaluate(state, side, project)，由 AI 助手协助生成。</p></div></Modal>}
     {dialog==='templates'&&<Modal title="模板库" subtitle="切换前可将当前项目保存到「我的作品」。" onClose={closeDialog} wide>
       <div className="template-gallery">{[...CLASSIC_TEMPLATES,TEMPLATES[4]].map(t=><button key={t.id} onClick={()=>chooseTemplate(t)}><div><Board mini project={t} pieces={t.pieces}/></div><h3>{t.name}<ArrowUpRight size={16}/></h3><p>{t.description}</p><span>{TEMPLATE_TAGS[t.id]}</span></button>)}</div>
