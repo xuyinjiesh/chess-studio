@@ -65,7 +65,6 @@ async function loadXiangqi(){
 }
 async function checkBlocking(){
   const hint=(row,col)=>cell(row,col).locator('.move-hint');
-  const preview=page.getByLabel('预览范围');
   const templates=page.getByRole('group',{name:'经典走法'});
   const movement=page.getByRole('group',{name:'移动范围落点图'});
   const attack=page.getByRole('group',{name:'吃子范围落点图'});
@@ -115,7 +114,6 @@ async function checkBlocking(){
   await attack.getByRole('button',{name:'上2 格',exact:true}).click();
   await expect(hint(7,2)).toHaveCount(0);
   await page.getByLabel('条件关系').selectOption('any');
-  await preview.selectOption('legal');
   await button('翻转棋盘').click();
   await expect(hint(7,2)).toHaveAttribute('data-preview','capture');
   await expect(hint(7,0)).toHaveCount(0);
@@ -135,12 +133,12 @@ async function checkBlocking(){
   await cell(7,1).press('Enter');
   await button('走法模板').click();
   await capture('templates');
-  await templates.getByRole('button',{name:/类中国象棋炮/}).click();
+  await templates.getByRole('button',{name:/中国象棋炮/}).click();
   await expect(title).toHaveText('车');
   await expect(page.getByLabel('移动范围沿途阻塞')).toHaveValue('clear');
   const path=page.getByLabel('吃子范围沿途阻塞');
   await expect(path).toHaveValue('one');
-  await expect(preview).toHaveValue('legal');
+  await expect(page.locator('.canvas-hint select')).toHaveCount(0);
   await expect(hint(5,1)).toHaveAttribute('data-preview','move');
   await expect(hint(3,1)).toHaveCount(0);
   await expect(hint(2,1)).toHaveAttribute('data-preview','capture');
@@ -149,11 +147,8 @@ async function checkBlocking(){
   await expect(cell(4,1)).toHaveAttribute('title',/恰好1枚棋子/);
   await capture('cannon');
   await page.setViewportSize({width:1366,height:850});
-  await preview.selectOption('move');
-  await expect(hint(2,1)).toHaveCount(0);
-  await preview.selectOption('capture');
-  await expect(hint(5,1)).toHaveCount(0);
   await path.selectOption('custom');
+  await expect(hint(5,1)).toHaveCount(0);
   for(const n of [0,2,1]){
     await page.getByLabel('沿途棋子数量').selectOption(String(n));
     for(const [screens,row] of [4,2,0].entries())await expect(hint(row,1)).toHaveCount(screens===n?1:0);

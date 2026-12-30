@@ -90,7 +90,6 @@ html[data-theme=dark] .studio {
 .studio .canvas-hint {position:absolute;bottom:15px;left:20px;right:142px;display:flex;align-items:center;gap:10px;font-size:12px;min-height:30px}
 .studio .canvas-hint>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .canvas-hint i {margin-right:7px}
-.studio .canvas-hint select {flex:none;padding:5px 8px;width:auto;font-size:12px;background:var(--s-panel);border-color:var(--line);color:var(--s-ink)}
 .studio:not(.is-playing) .board-zoom {position:absolute;bottom:13px;right:20px;padding:1px}
 .studio:not(.is-playing) .board-zoom button {height:30px}
 .studio .board-surface[data-board-theme=sage]:not(:has(.board-hole)) {

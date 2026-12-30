@@ -114,11 +114,11 @@ export function PieceInspector(props:Props) {
 }
 
 const templates: [MovementTemplateId,string,string][]=[
-  ['cannon','类中国象棋炮','横竖直走，隔一子吃'],
+  ['cannon','中国象棋炮','横竖直走，隔一子吃'],
   ['horse','中国象棋马','走日，受马腿阻挡'],
   ['elephant','中国象棋象','走田，塞象眼，不过河'],
   ['knight','国际象棋马','走日，跳过沿途棋子'],
-  ['rook','车','横竖直走，不可越子'],
+  ['rook','国际象棋车','横竖直走，不可越子'],
 ];
 
 function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSettings}:Props) {

@@ -82,7 +82,6 @@ export default function App(){
   const [activeBrush,setBrush]=useState<Brush>(()=>({type:entryPiece(project)?.type??project.pieceTypes[0].id,side:entryPiece(project)?.side??'white'}));
   const brush=project.pieceTypes.some(t=>t.id===activeBrush.type)?activeBrush:{...activeBrush,type:project.pieceTypes[0].id};
   const [region,setRegion]=useState(''),[preview,setPreview]=useState<PreviewMode>('legal');
-  const [previewFilter,setPreviewFilter]=useState<PreviewMode>();
   const [aiType,setAIType]=useState<string>();
   const [aiPieceOnly,setAIPieceOnly]=useState(false);
   const sidePanel=useRef<HTMLElement>(null);
@@ -336,10 +335,10 @@ export default function App(){
     const p=project.pieces.find(p=>sameCell(p,cell));
     if(!p)return;
     setTool('select');setPanel('properties');setTab('pieces');
-    setBrush({side:p.side,type:p.type});pick(cell);setPreview('legal');setPreviewFilter(undefined);
+    setBrush({side:p.side,type:p.type});pick(cell);setPreview('legal');
   }
   function chooseBrush(b:Brush){
-    setBrush(b);setPreview('legal');setPreviewFilter(undefined);setTab('pieces');setPanel('properties');
+    setBrush(b);setPreview('legal');setTab('pieces');setPanel('properties');
     setSelected(project.pieces.find(p=>p.type===b.type&&p.side===b.side));
     setTool(tool==='place'?'place':'select');
   }
@@ -498,9 +497,7 @@ export default function App(){
     const blocked=new Map<number,string>();
     return {destinations:previewPiece?editorPreview(project,previewPiece,blocked):[],blocked};
   },[project,previewPiece]);
-  const previewMode=previewFilter??preview;
-  const previewCells=previewMode==='legal'?destinations:destinations.filter(c=>c.preview===previewMode);
-  const captureCount=destinations.filter(c=>c.preview==='capture').length;
+  const previewCells=preview==='legal'?destinations:destinations.filter(c=>c.preview===preview);
   function previewRule(mode:PreviewMode){
     setPreview(mode);
     if(tool!=='select'&&chosen?.type===brush.type&&chosen.side===brush.side)setTool('select');
@@ -600,12 +597,6 @@ export default function App(){
 
             {!playing&&!focused&&<div className="canvas-hint">
               <span><i/>{tool==='hand'?'从棋盒放置 · '+sideName(brush.side)+project.pieceTypes.find(t=>t.id===brush.type)?.name:tool==='mask'?'拖动挖空或恢复棋格':tool==='erase'?'点击棋子擦除':tool==='place'?'点击放置 · '+sideName(brush.side)+project.pieceTypes.find(t=>t.id===brush.type)?.name:tool==='region'?'拖动绘制或擦除区域':chosen&&tab==='pieces'?coord(chosen,project.board.rows)+' · '+sideName(chosen.side)+project.pieceTypes.find(t=>t.id===chosen.type)?.name:'点击编辑 · 拖动摆放'}</span>
-              {previewPiece&&
-                <select aria-label="预览范围" title="绿点可移动，橙圈可吃子" value={previewMode} onChange={e=>setPreviewFilter(e.target.value as PreviewMode)}>
-                  <option value="legal">实际可达 {destinations.length}</option>
-                  <option value="move">仅移动 {destinations.length-captureCount}</option>
-                  <option value="capture">仅吃子 {captureCount}</option>
-                </select>}
             </div>}
           </div>
         </section>
@@ -619,7 +610,7 @@ export default function App(){
             <Assistant key={project.id} project={project} type={aiType} pieceOnly={aiPieceOnly} setPieceOnly={setAIPieceOnly} settings={aiSettings} configure={()=>setDialog('settings')} disabled={!canEdit} apply={p=>{
               update({...p,id:project.id});
               if(!p.pieceTypes.some(t=>t.id===brush.type))setBrush({type:p.pieceTypes[0].id,side:'white'});
-              setPanel('properties');setTool('select');setTab('pieces');setPreview('legal');setPreviewFilter(undefined);toast('已应用设计，可撤销或开始试玩。');
+              setPanel('properties');setTool('select');setTab('pieces');setPreview('legal');toast('已应用设计，可撤销或开始试玩。');
             }}/>
           </div>
           <div className="panel-scroll" hidden={panel!=='properties'} key={playing?'play':tab+(tab==='pieces'?brush.type:'')}>
