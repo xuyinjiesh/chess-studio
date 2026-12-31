@@ -1,10 +1,11 @@
+import {readFree,type FreePosition,type FreeAction} from './free-play';
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs';
 import { validateProject, type GameState, type Move, type Project, type Side } from './model';
-export type Snapshot = { project: Project; state: GameState; revision: number };
+export type Snapshot = { free?:FreePosition; project: Project; state: GameState; revision: number };
 export type Player = { id: string; name: string; side: Side | 'spectator' };
 export type RoomInfo = { code: string; host: boolean; players: Player[]; side: Side | 'spectator'; mode: 'p2p' | 'server' };
 export type NetworkConfig = { mode: 'p2p' | 'server'; server: string; signal: string; iceServers: string; name: string };
-type Callbacks = { snapshot: () => Snapshot; update: (s: Snapshot) => void; info: (r: RoomInfo | null) => void; error: (s: string) => void; move: (m: Move, side: Side, revision: number) => Promise<void> };
+type Callbacks = { free:(action:FreeAction,revision:number)=>void; snapshot: () => Snapshot; update: (s: Snapshot) => void; info: (r: RoomInfo | null) => void; error: (s: string) => void; move: (m: Move, side: Side, revision: number) => Promise<void> };
 type Packet = { type: string; [key: string]: unknown };
 export class Room {
   private peer?: Peer;
@@ -79,6 +80,12 @@ export class Room {
         this.players.push({id,name:String(packet.name||'棋友').slice(0,20),side});
         this.send(id,{type:'welcome',side});this.broadcast(this.callbacks.snapshot());this.roster();
       }
+      if(packet.type==='free'){
+        const player=this.players.find(p=>p.id===id);
+        if(!player||player.side==='spectator'||!Number.isInteger(packet.revision))return;
+        try{this.callbacks.free(packet.action as FreeAction,Number(packet.revision));}
+        catch(error){this.send(id,{type:'rejected',message:(error as Error).message});}
+      }
       if(packet.type==='move'){
         const player=this.players.find(p=>p.id===id);
         if(!player||player.side==='spectator')return;
@@ -92,7 +99,8 @@ export class Room {
           const project=validateProject(s.project);
           if(!s.state||!Array.isArray(s.state.history)||s.state.history.length>10000||!s.state.history.every(h=>h&&typeof h.text==='string'&&h.text.length<200&&['white','black'].includes(h.side))||!['white','black'].includes(s.state.turn)||![null,'white','black','draw'].includes(s.state.winner)||!Number.isInteger(s.revision))throw new Error();
           validateProject({...project,pieces:s.state.pieces});
-          this.callbacks.update({...s,project});
+          const free=s.free===undefined?undefined:readFree(project,s.free);
+          this.callbacks.update({project,state:s.state,revision:s.revision,free});
           // Only enter the room after a validated game arrives.
           if(this.readyReject)ready();
         }catch{this.callbacks.error('收到无效棋局，已忽略。');}
@@ -104,6 +112,7 @@ export class Room {
   private emitInfo(){this.callbacks.info({code:this.code,host:this.host,mode:this.config.mode,players:this.players,side:this.host?'white':this.players.find(p=>p.id===this.self)?.side||'spectator'});}
   private leave(id:string){this.connections.delete(id);if(!this.host&&id===this.owner){this.callbacks.error('房主已离开，联机结束。');this.close();return;}this.players=this.players.filter(p=>p.id!==id);if(this.host)this.roster();}
   broadcast(snapshot:Snapshot){if(!this.host)return;for(const p of this.players)if(p.id!==this.self)this.send(p.id,{type:'snapshot',snapshot});}
+  requestFree(action:FreeAction,revision:number){if(!this.host)this.send(this.owner,{type:'free',action,revision});}
   requestMove(move:Move,revision:number){if(!this.host)this.send(this.owner,{type:'move',move,revision});}
   close(){if(this.closed)return;this.closed=true;clearTimeout(this.readyTimer);this.readyReject?.(new Error('房间连接已取消。'));this.readyReject=undefined;this.connections.forEach(c=>c.close());this.peer?.destroy();this.ws?.close();this.callbacks.info(null);}
 }

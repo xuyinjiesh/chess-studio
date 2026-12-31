@@ -104,7 +104,7 @@ function RangeView({project,caption,source,icon,jump=false,first=false}:{
 }
 
 function iconFor(piece:PieceType,side:Side){
-  return <PieceIcon type={piece.id} shape={piece.shape} symbol={pieceSymbol(piece,side)} side={piece.neutral?'neutral':side}/>;
+  return <PieceIcon costume={piece.costume} type={piece.id} shape={piece.shape} symbol={pieceSymbol(piece,side)} side={piece.neutral?'neutral':side}/>;
 }
 
 function VisualGuide({project,piece,rule,side}:{project:Project;piece:PieceType;rule:PieceRule;side:Side}){

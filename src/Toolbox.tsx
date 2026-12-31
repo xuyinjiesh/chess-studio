@@ -25,7 +25,7 @@ export function Toolbox({project,tab,onTab,brush,choose,add,help,templates}:{
       <div className="bank-sides">{(['white','black'] as const).map(side=><button key={side} aria-pressed={brush.side===side} onClick={()=>choose({...brush,side})}><i className={side}/>{sideLabel(project,side)}</button>)}</div>
       <div className="bank-grid">
         {project.pieceTypes.map(t=><button key={t.id} title={t.name+' · 点击编辑，选放置工具后落子'} aria-pressed={brush.type===t.id} onClick={()=>choose({...brush,type:t.id})}>
-          <span className="bank-icon"><PieceIcon type={t.id} shape={t.shape} symbol={pieceSymbol(t,brush.side)} side={t.neutral?'neutral':brush.side}/></span>
+          <span className="bank-icon"><PieceIcon costume={t.costume} type={t.id} shape={t.shape} symbol={pieceSymbol(t,brush.side)} side={t.neutral?'neutral':brush.side}/></span>
           <span>{t.name||'未命名'}</span>
         </button>)}
       </div>

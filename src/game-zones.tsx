@@ -133,7 +133,7 @@ export function GameTable({zones = [],project,turn,flipped = false,disabled,pend
         const definition = item.piece && project.pieceTypes.find(p => p.id === item.piece!.type);
         const pieceLabel = item.piece ? `${sideLabel(project,item.piece.side)}${item.label}` : undefined;
         const content = <>{item.skillType && <span className="zone-skill-top"><SkillEmblem type={item.skillType}/><span id={typeId} className="zone-skill-type">{skillLabels[item.skillType]}</span></span>}<span className="rule-card-heading"><strong>{item.label}</strong>{item.subtitle && <small>{item.subtitle}</small>}</span>
-          {item.piece && definition ? <span className="zone-item-piece"><PieceIcon type={definition.id} side={definition.neutral ? 'neutral' : item.piece.side} shape={definition.shape} symbol={pieceSymbol(definition,item.piece.side)}/></span> : item.offsets ? <span className="rule-card-grid" aria-hidden="true">{Array.from({length:25},(_,i) => {
+          {item.piece && definition ? <span className="zone-item-piece"><PieceIcon costume={definition.costume} type={definition.id} side={definition.neutral ? 'neutral' : item.piece.side} shape={definition.shape} symbol={pieceSymbol(definition,item.piece.side)}/></span> : item.offsets ? <span className="rule-card-grid" aria-hidden="true">{Array.from({length:25},(_,i) => {
             const direction = flipped ? -1 : 1, row = (Math.floor(i/5)-2)*direction, col = (i%5-2)*direction;
             return <i key={i} className={!row && !col ? 'origin' : item.offsets!.some(p => p.row === row && p.col === col) ? 'destination' : ''}/>;
           })}</span> : item.symbol ? <span className="zone-item-symbol" aria-hidden="true">{item.symbol}</span> : null}

@@ -1,3 +1,5 @@
+import { cropDrawing } from './design';
+import { DrawingButton } from './DesignDesk';
 import { useState, type CSSProperties } from 'react';
 import { Check, Eraser, Infinity as InfinityIcon, Minus, Paintbrush, Plus, Trash2 } from 'lucide-react';
 import { BOARD_THEMES, boardAppearance } from './appearance';
@@ -64,6 +66,7 @@ function reshape(project: Project, patch: Partial<Project['board']>): Project {
   else delete board.holes;
   const missing = new Set(holes.map(cellKey));
   const active = (c: Cell) => inBounds(c) && !missing.has(cellKey(c));
+  if(board.drawing) board.drawing=cropDrawing(board.drawing,active);
   const next = {...project, board, pieces:project.pieces.filter(active), regions:project.regions.map(region=>{
     const edge = board.pattern === 'hex' && /^hex-edge-(top|bottom|left|right)$/.test(region.tag);
     const cells = edge ? hexBoundaryCells(board,region.tag.slice(9)) : region.cells;
@@ -145,6 +148,7 @@ function BoardSettings({project,update,tool,setTool}: Props) {
   }
   return <>
     <section>
+      <DrawingButton project={project} update={update}/>
       <h3>棋盘尺寸<small>3 – 24 格</small></h3>
       <div className="bi-dimensions">
         <div>列<Counter name="棋盘列数" value={cols} min={3} max={24} change={cols=>resize({cols})}/></div>
@@ -292,7 +296,7 @@ function HandSettings({project,update,setTool}: Pick<Props,'project'|'update'|'s
     <div className={'bi-hands'+(active.length===1?' bi-one-hand':'')}>
       <div className="bi-hand-row"><span>初始数量</span>{active.map(s=><span key={s}>{sideLabel(project,s)}</span>)}</div>
       {project.pieceTypes.map(t=><div className="bi-hand-row" key={t.id}>
-        <div title={t.name}><span className="bi-piece"><PieceIcon type={t.id} side={t.neutral?'neutral':active[0]} symbol={pieceSymbol(t,active[0])} shape={t.shape}/></span><span>{t.name}</span></div>
+        <div title={t.name}><span className="bi-piece"><PieceIcon costume={t.costume} type={t.id} side={t.neutral?'neutral':active[0]} symbol={pieceSymbol(t,active[0])} shape={t.shape}/></span><span>{t.name}</span></div>
         {active.map(side=>stock(t.id,t.name,side))}
       </div>)}
     </div>

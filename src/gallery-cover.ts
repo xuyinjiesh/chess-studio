@@ -1,3 +1,4 @@
+import { facePaths, fonts } from './design.ts';
 import { hexBoundaryPath, boardMetrics, cellCenter, cellVertices } from './board-geometry.ts';
 import { boardAppearance, pieceLetterLayout } from './appearance.ts';
 import { tokenArtwork } from './piece-art.ts';
@@ -22,6 +23,26 @@ export function galleryCover(project: Project): string {
       const points = cellVertices(project.board,{row,col}).map(p=>`${p.x*scale},${p.y*scale}`).join(' ');
       lines.push(`<polygon points="${points}" fill="${fill}" stroke="${theme.text}" stroke-opacity=".2"/>`);
     } else lines.push(`<rect x="${col * unit}" y="${row * unit}" width="${unit}" height="${unit}" fill="${fill}"/>`);
+  }
+  const d=project.board.drawing;
+  if(d){
+    const cells=[];
+    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+      if(!project.board.holes?.some(c=>c.row===row&&c.col===col))
+        cells.push('M'+cellVertices(project.board,{row,col}).map(p=>p.x+','+p.y).join('L')+'Z');
+    }
+    lines.push(`<g transform="scale(.44)"><defs><clipPath id="decoration"><path d="${cells.join('')}"/></clipPath></defs><g clip-path="url(#decoration)">`);
+    if(d.background)lines.push(`<image href="${d.background}" width="${metrics.width}" height="${metrics.height}" opacity="${d.opacity/100}" preserveAspectRatio="xMidYMid slice"/>`);
+    for(const f of d.fills)lines.push(`<polygon points="${cellVertices(project.board,f.at).map(p=>p.x+','+p.y).join(' ')}" fill="${f.color}" opacity="${f.opacity/100}"/>`);
+    for(const l of d.lines){
+      const a=cellCenter(project.board,l.a),b=cellCenter(project.board,l.b);
+      lines.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${l.color}" stroke-width="${l.width}" stroke-linecap="round" stroke-dasharray="${l.dashed?'14 12':'none'}"/>`);
+    }
+    for(const l of d.labels){
+      const c=cellCenter(project.board,l.at);
+      lines.push(`<text x="${c.x}" y="${c.y}" fill="${l.color}" font-size="${l.size}" text-anchor="middle" dominant-baseline="central" font-family="${font}" font-weight="bold">${escape(l.text)}</text>`);
+    }
+    lines.push('</g></g>');
   }
   // Match the live board's continuous terrain, behind the intersection grid.
   lines.push('<g transform="scale(.44)">');
@@ -54,12 +75,33 @@ export function galleryCover(project: Project): string {
     const points = cellVertices(project.board,cell).map(p=>`${p.x*scale},${p.y*scale}`).join(' ');
     lines.push(`<polygon points="${points}" fill="${theme.text}" fill-opacity=".65"/>`);
   }
+  const images=new Map<string,string>();
   for (const piece of project.pieces) {
     const type = project.pieceTypes.find(p => p.id === piece.type)!;
     const center = cellCenter(project.board,piece);
     const x = center.x * scale, y = center.y * scale, white = piece.side === 'white', neutral = type.neutral;
     const symbol = pieceSymbol(type,piece.side);
-    if (neutral && type.id === 'river-stone' && type.shape === 'token') {
+    if(type.costume){
+      const design=type.costume,face=design[neutral?'white':piece.side],plain=design.cut==='plain';
+      const dimension=unit*design.scale/100;
+      lines.push(`<g transform="translate(${x-dimension/2} ${y-dimension/2}) scale(${dimension/100})">`);
+      if(!plain)lines.push(`<path d="${facePaths[design.cut]}" fill="${face.fill}" stroke="${face.edge}" stroke-width="4" stroke-linejoin="round" transform="rotate(${design.cut==='shogi'&&!white&&!neutral?180:0} 50 50)"/>`);
+      if(face.image){
+        if(!images.has(face.image)){
+          const id='face-'+images.size;
+          images.set(face.image,id);
+          lines.push(`<defs><image id="${id}" href="${face.image}" width="100" height="100"/></defs>`);
+        }
+        lines.push(`<use href="#${images.get(face.image)}" transform="${plain?'scale(1)':'translate(16 16) scale(.68)'}"/>`);
+      }else{
+        const {chars,columns,size}=pieceLetterLayout(symbol),step=size*.92;
+        chars.forEach((c,i)=>{
+          const row=Math.floor(i/columns),n=Math.min(columns,chars.length-row*columns);
+          lines.push(`<text x="${50+(i%columns-(n-1)/2)*step}" y="${50+(row-(Math.ceil(chars.length/columns)-1)/2)*step}" text-anchor="middle" dominant-baseline="central" font-weight="bold" font-family="${fonts[design.font]}" font-size="${step}" fill="${face.ink}">${escape(c)}</text>`);
+        });
+      }
+      lines.push('</g>');
+    } else if (neutral && type.id === 'river-stone' && type.shape === 'token') {
       lines.push(`<g transform="translate(${x-16.94} ${y-16.94}) scale(.3388)"><path d="${rock}" transform="translate(0 3)" fill="#748977"/><path d="${rock}" fill="url(#rock-face)" stroke="#748977"/><path d="M50 38L61 50L50 62L39 50Z" fill="none" stroke="#4e6656" stroke-width="3" stroke-linejoin="round"/></g>`);
     } else if (type.shape === 'stone') {
       lines.push(`<circle cx="${x}" cy="${y}" r="17" fill="${project.ui.sideColors?.[piece.side] || (white ? '#fffdf4' : '#303730')}" stroke="${white ? '#9a927e' : '#141b17'}" stroke-width="1.5"/>`);

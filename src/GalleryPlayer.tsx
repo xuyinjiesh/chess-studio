@@ -1,6 +1,8 @@
+import {freeStep,startFree,type FreePosition} from './free-play';
+import {useFreeTable,useSteps} from './DesignDesk';
 import { useTableFit } from './useTableFit';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, RotateCcw, Undo2, Redo2, Maximize, Minimize, Users, Share2, Pause, ArrowRight, ChevronLeft, ChevronRight, Trophy, Copy, Download, Play } from 'lucide-react';
+import { Hand, ArrowLeft, RotateCcw, Undo2, Redo2, Maximize, Minimize, Users, Share2, Pause, ArrowRight, ChevronLeft, ChevronRight, Trophy, Copy, Download, Play } from 'lucide-react';
 import { CustomRulePanel, useCustomPlay } from './custom-play';
 import { PieceIcon } from './Board';
 import { playBoardSound, playMoveSound } from './board-audio';
@@ -111,7 +113,8 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
   const frames = [...past.current, live, ...future.current.slice().reverse()];
   const state = replay === undefined ? live : frames[replay];
   const progress = limit ? challengeProgress(start, state, limit) : undefined;
-  const locked = guideOpen || replay !== undefined || !!progress?.done || !!state.winner;
+  const [free,setFree]=useState<FreePosition>();
+  const locked = !!free || guideOpen || replay !== undefined || !!progress?.done || !!state.winner;
   const current = useRef(live), revision = useRef(0), pending = useRef<AbortController | null>(null), search = useRef<AbortController | null>(null);
   useEffect(() => {
     if(pristine.current && live===game.frames[game.cursor] && options===game.options && paused===game.paused)return;
@@ -181,8 +184,8 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
     }
   }
   current.current = live;
-  const custom = useCustomPlay(project,state,true);
-  const hasZones = hasPieceBoxes(project) || !!custom.view.zones?.length;
+  const custom = useCustomPlay(project,state,!free);
+  const hasZones = hasPieceBoxes(project) || !!custom.view.zones?.length || !!free?.hands.white || !!free?.hands.black;
   useTableFit(playArea);
   function cancel() { revision.current++; search.current?.abort(); pending.current?.abort(); setThinking(false); }
   useEffect(() => () => { search.current?.abort(); pending.current?.abort(); }, []);
@@ -285,10 +288,21 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
   }
   const rulePanel = <CustomRulePanel view={custom.view} error={custom.error} pending={custom.pending} disabled={locked || botControlsSide(options,custom.viewTurn)} onMove={submit} selectedAction={custom.selectedAction} onSelectAction={custom.selectAction}/>;
   const cursor = replay ?? past.current.length;
-  return <section ref={section} className={`gallery-player ${fullscreen ? 'gallery-fullscreen' : ''}`} aria-label="作品试玩"
+  const scratch=useSteps<FreePosition>({pieces:[],hands:{}});
+  const freeUI=useFreeTable({project,controls:free?{
+    initial:free,value:scratch.value,replace:scratch.commit,
+    send:action=>scratch.commit(freeStep(project,scratch.value,action))
+  }:undefined});
+  function toggleFree(){
+    cancel();openPanel('game');setSelected(undefined);
+    if(free){setFree(undefined);return;}
+    const position=startFree(project,state,custom.view.zones);
+    scratch.reset(position);setFree(position);
+  }
+  return <section ref={section} className={`gallery-player ${free?'free-table':''} ${fullscreen ? 'gallery-fullscreen' : ''}`} aria-label="作品试玩"
     onContextMenu={event => {
       const target = (event.target as Element).closest<HTMLElement>('.board [data-row][data-col]');
-      if (!target) return;
+      if (free||!target) return;
       const cell = {row:Number(target.dataset.row), col:Number(target.dataset.col)};
       if (!state.pieces.some(p => sameCell(p,cell))) return;
       event.preventDefault(); event.stopPropagation();
@@ -299,29 +313,31 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
       <h1 title={entry.title}>{entry.title}</h1>
       <div className="session-buttons">
         <BookmarkButton entry={entry} active={isFavorite} toggle={toggle}/>
-        <button className="text-button" aria-label="分享局面" title="分享局面与残局挑战" onClick={() => setSharing('position')}><Share2 size={16}/><span>分享局面</span></button>
+        {!limit&&<button className="button free-switch" aria-pressed={!!free} aria-label={free?'退出自由模式':'自由模式'}
+          title={free?'退出自由模式':'自由模式'} disabled={replay!==undefined} onClick={toggleFree}><Hand size={16}/><span>自由模式</span></button>}
+        <button className="text-button" aria-label="分享局面" disabled={!!free} title={free?'退出自由模式后可分享正式局面':'分享局面与残局挑战'} onClick={() => setSharing('position')}><Share2 size={16}/><span>分享局面</span></button>
         <button ref={fullscreenButton} className="button" aria-pressed={fullscreen} onClick={toggleFullscreen} aria-label={fullscreen?'退出全屏':'全屏试玩'} title={fullscreen ? '退出全屏 · Esc' : '全屏试玩'}>{fullscreen ? <Minimize size={16}/> : <Maximize size={16}/>} <span>{fullscreen ? '退出全屏' : '全屏'}</span></button></div></div>
     <div className="gallery-player-layout">
-      <div className={`gallery-play-board ${hasZones ? 'has-game-zones' : ''}`}><div className="gallery-turn" role="status">{replay !== undefined ? '棋谱回放 · 第 ' + state.history.length + ' 步' : progress?.done ? progress.passed ? '挑战成功' : '挑战未完成' : state.winner ? state.winner === 'draw' ? '本局和棋' : `${sideLabel(project, state.winner)}获胜` : `${sideLabel(project, state.turn)}回合${thinking ? ' · 电脑思考中' : ''}`}
+      <div className={`gallery-play-board ${hasZones ? 'has-game-zones' : ''}`}><div className="gallery-turn" role="status">{free?'自由模式 · 不限回合':replay !== undefined ? '棋谱回放 · 第 ' + state.history.length + ' 步' : progress?.done ? progress.passed ? '挑战成功' : '挑战未完成' : state.winner ? state.winner === 'draw' ? '本局和棋' : `${sideLabel(project, state.winner)}获胜` : `${sideLabel(project, state.turn)}回合${thinking ? ' · 电脑思考中' : ''}`}
           {progress && <span className="session-target"><Trophy size={14}/>{sideLabel(project,start.turn)} {limit} 步内取胜 · 已用 {progress.used} 步</span>}
         </div>
         <div className="gallery-fit" ref={playArea}>
-          <BoardTable zones={custom.view.zones} turn={custom.viewTurn} disabled={locked || botControlsSide(options,custom.viewTurn)}
+          {freeUI?.table??<BoardTable zones={custom.view.zones} turn={custom.viewTurn} disabled={locked || botControlsSide(options,custom.viewTurn)}
             selectedAction={custom.selectedAction} onSelect={action=>{setSelected(undefined);custom.selectAction(action);}} onMove={submit}
             board={{
               project, pieces:state.pieces, pending:custom.pending, markers:custom.view.markers, selected:panel==='pieces'?inspected:selected,
               hints:!locked && project.ui.showHints ? project.rules.engine === 'custom' ? custom.hints(selected) : hints(project, state, selected) : [],
               lastMove:state.history.at(-1), onCell:click, onDrop:(from,to)=>submit({from,to}), onPick:guideOpen?undefined:pick,
               canDrag:p=>!locked && p.side===state.turn && custom.canDrag(p) && !botControlsSide(options,state.turn), tool:'play'
-            }}/>
+            }}/>}
         </div>
         <BoardLegend project={project}/>
 
         {replay === undefined ? <div className="gallery-play-toolbar">
           <SoundToggle className="button"/>
-          <button className="button" onClick={() => history()} disabled={!past.current.length}><Undo2 size={16}/>悔棋</button>
-          <button className="button" onClick={() => history(true)} disabled={!future.current.length}><Redo2 size={16}/>重做</button>
-          <button className="button" onClick={() => reset()}><RotateCcw size={16}/>{limit ? '重新挑战' : '重新开始'}</button>
+          <button className="button" onClick={() => free?scratch.undo():history()} disabled={free?!scratch.canUndo:!past.current.length}><Undo2 size={16}/>悔棋</button>
+          <button className="button" onClick={() => free?scratch.undo(true):history(true)} disabled={free?!scratch.canRedo:!future.current.length}><Redo2 size={16}/>重做</button>
+          <button className="button" onClick={() => freeUI?freeUI.reset():reset()}><RotateCcw size={16}/>{limit ? '重新挑战' : '重新开始'}</button>
         </div> : <div className="gallery-play-toolbar">
           <button className="button" onClick={() => seek()}>退出回放</button>
           <button className="button primary" onClick={branch} disabled={!!state.winner || progress?.done}><Play size={14}/>从此步继续</button>
@@ -330,7 +346,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
       <aside className={expanded?'gallery-play-info expanded':'gallery-play-info'} data-panel={panel}>
         <nav className="match-tabs" aria-label="游戏面板">
           {(Object.keys(panels) as Panel[]).map(key=><button key={key} aria-pressed={panel===key}
-            onClick={()=>key==='game'&&panel==='game'?setExpanded(!expanded):openPanel(key===panel?'game':key,selected)}>{panels[key]}</button>)}
+            onClick={()=>key==='game'&&panel==='game'?setExpanded(!expanded):openPanel(key===panel?'game':key,selected)}>{free&&key==='game'?'自由操作':panels[key]}</button>)}
         </nav>
         <div className="match-content" ref={info}>
         {panel==='more'?<GameMore {...{entry,project,versions,onCopy}}/>:
@@ -338,6 +354,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
             {panel==='rules'&&<p className="match-summary">{entry.summary}</p>}
             <GalleryRules panel={panel} entry={entry} project={project} state={state} selected={inspected} onSelect={setInspected} onCopy={onCopy}/>
           </>:<>
+        {freeUI?freeUI.tools:<>
         {replay === undefined && rulePanel}
         <div className="session-meta">
           <p className="gallery-step-count">已走 <strong>{state.history.length}</strong> 步</p>
@@ -360,6 +377,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
           {error && <p className="error-box" role="alert">{error}{paused && <button className="text-button" onClick={() => setPaused(false)}>重试</button>}</p>}
         </> : options ? <BotStatus options={options} thinking={thinking} paused={paused} error={error} stats={stats} onPause={() => { cancel(); setPaused(p => !p); setError(''); }} onSettings={() => setSettings(true)} onManual={() => { cancel(); setOptions(null); setError(''); }}/> : <>
           <div className="session-send">
+
             <button className="button" onClick={() => setSettings(true)}>开始人机对弈</button>
             <button className="button" onClick={()=>{exitFullscreen();onOnline(project);}}><Users size={14}/>联机游玩</button>
           </div>
@@ -378,9 +396,11 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
           {!start.history.length && frames.length === 1 && <p>落子后，棋谱会记录在这里。</p>}
         </div>}
         </>}
+        </>}
         </div>
       </aside>
     </div>
+
     {sharing && <SharePosition entry={entry} state={state} project={project} puzzleByDefault={sharing === 'challenge'} onClose={() => setSharing(undefined)}
       challenge={n => switchGame({game:freshGame(state, {mode:'human',humanSide:state.turn,difficulty:'normal'}), temporary:true, limit:n})}/>}
     {settings && <BotSetup project={project} options={options} onClose={() => setSettings(false)} onStart={reset}/>}

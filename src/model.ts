@@ -1,17 +1,18 @@
+import { drawing, costume, type Costume, type Drawing } from './design.ts';
 import { BOARD_THEMES, type BoardTheme } from './appearance.ts';
 import { validateVisual, type VisualSpec } from './visual-schema.ts';
 export type Side = 'white' | 'black';
 export type Engine = 'chess' | 'xiangqi' | 'gomoku' | 'reversi' | 'custom';
 export type Cell = { row: number; col: number };
 export type Piece = Cell & { id: string; type: string; side: Side };
-export type PieceType = { id: string; name: string; symbol: string; blackSymbol?: string; neutral?: boolean; shape: 'chess' | 'xiangqi' | 'stone' | 'token' };
+export type PieceType = { costume?:Costume; id: string; name: string; symbol: string; blackSymbol?: string; neutral?: boolean; shape: 'chess' | 'xiangqi' | 'stone' | 'token' };
 export type Region = { id: string; name: string; color: string; cells: Cell[]; tag: string };
 export interface Project {
   version: 1;
   id: string;
   name: string;
   description: string;
-  board: { rows: number; cols: number; pattern: 'checker' | 'grid' | 'cells' | 'xiangqi' | 'hex'; light: string; dark: string; coordinates: boolean; hexLayout?: 'offset' | 'rhombus'; theme?: BoardTheme; holes?: Cell[] };
+  board: { drawing?:Drawing; rows: number; cols: number; pattern: 'checker' | 'grid' | 'cells' | 'xiangqi' | 'hex'; light: string; dark: string; coordinates: boolean; hexLayout?: 'offset' | 'rhombus'; theme?: BoardTheme; holes?: Cell[] };
   pieceTypes: PieceType[];
   pieces: Piece[];
   regions: Region[];
@@ -107,8 +108,8 @@ export function validateProject(input: unknown): Project {
   // Reconstruct only known fields. Imported files cannot inject arbitrary UI markup.
   return {
     version: 1, id: shortString(p.id) ? p.id : uid(), name: p.name, description: p.description,
-    board: {rows: Number(b.rows), cols: Number(b.cols), pattern: b.pattern as Project['board']['pattern'], light: String(b.light), dark: String(b.dark), coordinates: b.coordinates,...(b.hexLayout!==undefined?{hexLayout:b.hexLayout as Project['board']['hexLayout']} : {}),...(b.theme!==undefined?{theme:b.theme as BoardTheme}:{}),...(holes.length ? {holes} : {})},
-    pieceTypes: p.pieceTypes.map(t => ({id:t.id, name:t.name, symbol:t.symbol, ...(t.blackSymbol !== undefined ? {blackSymbol:t.blackSymbol} : {}), shape:t.shape,...(t.neutral !== undefined ? {neutral:t.neutral} : {})})),
+    board: {...(b.drawing===undefined?{}:{drawing:drawing(b.drawing,cellValid)}),rows: Number(b.rows), cols: Number(b.cols), pattern: b.pattern as Project['board']['pattern'], light: String(b.light), dark: String(b.dark), coordinates: b.coordinates,...(b.hexLayout!==undefined?{hexLayout:b.hexLayout as Project['board']['hexLayout']} : {}),...(b.theme!==undefined?{theme:b.theme as BoardTheme}:{}),...(holes.length ? {holes} : {})},
+    pieceTypes: p.pieceTypes.map(t => ({...(t.costume===undefined?{}:{costume:costume(t.costume)}),id:t.id, name:t.name, symbol:t.symbol, ...(t.blackSymbol !== undefined ? {blackSymbol:t.blackSymbol} : {}), shape:t.shape,...(t.neutral !== undefined ? {neutral:t.neutral} : {})})),
     pieces: p.pieces.map(pc => ({id:pc.id, type:pc.type, side:pc.side, row:pc.row, col:pc.col})),
     regions: p.regions.map(r => ({id:r.id,name:r.name,color:r.color,tag:r.tag,cells:r.cells.map((c: Cell)=>({row:c.row,col:c.col}))})),
     rules: {engine:p.rules.engine as Engine,code:p.rules.code,winLength:Number(p.rules.winLength),firstTurn:p.rules.firstTurn as Side,...(visual ? {visual} : {})},

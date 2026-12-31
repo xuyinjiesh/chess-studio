@@ -11,7 +11,8 @@ type Editor = {
   choose:(item?:Stock)=>void;
   deal:(item:Stock,cell:Cell)=>void;
   store:(piece:Piece,side:Side)=>void;
-  settings:()=>void;
+  settings?:()=>void;
+  hands?:import('./free-play').FreeHands;
 };
 interface Props {
   board:BoardProps;
@@ -28,13 +29,13 @@ type Drag = {item:Stack;x:number;y:number;target?:Cell};
 
 function Token({item}:{item:Stack}) {
   const {definition:t,side}=item;
-  return <PieceIcon type={t.id} side={t.neutral?'neutral':side} shape={t.shape} symbol={pieceSymbol(t,side)}/>;
+  return <PieceIcon costume={t.costume} type={t.id} side={t.neutral?'neutral':side} shape={t.shape} symbol={pieceSymbol(t,side)}/>;
 }
 
 export function BoardTable(props:Props){
   const {board,editor,...play}=props;
   const reserves=!editor && hasReserveBoxes(play.zones);
-  const sides:Side[]=reserves ? ['white','black'] : pieceBoxSides(board.project);
+  const sides:Side[]=editor?.hands ? (['white','black'] as const).filter(side=>editor.hands?.[side]) : reserves ? ['white','black'] : pieceBoxSides(board.project);
   if(!sides.length) {
     return <GameTable {...play} project={board.project} pending={board.pending} flipped={board.flipped}>
       <Board {...board}/>
@@ -49,7 +50,7 @@ function HandTable({board,editor,zones,turn,disabled,selectedAction,onSelect,onM
   const supply=usesStoneSupply(project);
   const top=flipped?'white':'black', bottom=flipped?'black':'white';
   const single=sides.length===1;
-  const layout=single && ui.handLayout==='sides' ? (sides[0]===top?'left':'right') : ui.handLayout || (reserves?'rows':'right');
+  const layout=single && ui.handLayout==='sides' ? (sides[0]===top?'left':'right') : ui.handLayout || (reserves||editor?.hands&&!rules.visual&&rules.engine==='custom'?'rows':'right');
   const picked=selected && pieces.find(p=>sameCell(p,selected));
   const table=useRef<HTMLDivElement>(null);
   const [stone,setStone]=useState<Piece[]>();
@@ -65,7 +66,9 @@ function HandTable({board,editor,zones,turn,disabled,selectedAction,onSelect,onM
     return pieceTypes.flatMap(definition=>{
       const stock={side,type:definition.id};
       if(editor || supply){
-        const count=boxCount(project,stock);
+        const hand=editor?.hands?.[side];
+        const n=hand?(Object.hasOwn(hand,definition.id)?hand[definition.id]:0):boxCount(project,stock);
+        const count=n===-1?Infinity:n;
         return count ? [{...stock,definition,count}] : [];
       }
       // Use the validated sandbox view, including turn-start and capture effects.
@@ -111,8 +114,9 @@ function HandTable({board,editor,zones,turn,disabled,selectedAction,onSelect,onM
     suppressClick.current=true;
     const rect=table.current!.getBoundingClientRect();
     const target=point(e);
-    setDrag({item:g.item,x:e.clientX-rect.left,y:e.clientY-rect.top,
-      target:target&&!pieces.some(p=>sameCell(p,target))?target:undefined});
+    setDrag({item:g.item,x:(e.clientX-rect.left)*table.current!.offsetWidth/(rect.width||1),
+      y:(e.clientY-rect.top)*table.current!.offsetHeight/(rect.height||1),
+      target:target&&(editor?.hands||!pieces.some(p=>sameCell(p,target)))?target:undefined});
   }
   function end(e:PointerEvent<HTMLButtonElement>){
     const g=gesture.current;
@@ -126,17 +130,17 @@ function HandTable({board,editor,zones,turn,disabled,selectedAction,onSelect,onM
     if(!sides.includes(side))return null;
     const items=stacks(side);
     const label=sideLabel(project,side);
-    const blocked=!editor && (disabled || side!==turn);
-    const canReturn=!!editor || !!rules.visual?.recall && !blocked;
-    const current=picked?.side===side && canReturn && (editor || !pieceTypes.find(t=>t.id===picked.type)?.neutral) ? picked : undefined;
+    const blocked=editor?!!editor.hands&&disabled:disabled||side!==turn;
+    const canReturn=!blocked&&(!!editor||!!rules.visual?.recall);
+    const current=(editor?.hands||picked?.side===side) && picked && canReturn && (editor || !pieceTypes.find(t=>t.id===picked.type)?.neutral) ? picked : undefined;
     const name=current && pieceTypes.find(t=>t.id===current.type)?.name;
     const title=label+'棋盒';
     return <div key={side} className={`box-slot box-${position}`}>
-      <section className={`piece-box ${!editor&&!blocked?'on-turn':''} ${over===side&&current?'over-box':''}`}
+      <section className={`piece-box ${!editor&&!blocked?'on-turn':''} ${over===side&&(current||editor?.hands&&!blocked)?'over-box':''}`}
       data-piece-box={side} data-zone-position={position} aria-label={title}>
       <header>
         <i className={'box-dot '+side}/><strong title={title}>{title}</strong>
-        {editor && <button type="button" title="设置棋盒位置与数量" aria-label={'设置'+title} onClick={editor.settings}><SlidersHorizontal size={14}/></button>}
+        {editor?.settings && <button type="button" title="设置棋盒位置与数量" aria-label={'设置'+title} onClick={editor.settings}><SlidersHorizontal size={14}/></button>}
       </header>
       {items.length>0 && <div className={'box-items'+(items.length===1?' single':'')}>
         {items.map(item=>{
@@ -146,7 +150,7 @@ function HandTable({board,editor,zones,turn,disabled,selectedAction,onSelect,onM
           const text=label+item.definition.name+' · '+(infinite?'无限取用':item.count+' 枚');
           return <button type="button" key={item.type} disabled={unavailable} aria-pressed={active(item)}
             className={`box-stack ${bowl?'is-bowl':''} ${item.count>1&&!bowl?'stacked':''}`}
-            title={text+(unavailable?'':'，点击或拖到空格')} aria-label={'选择棋子：'+(reserves?label+item.definition.name:text)}
+            title={text+(unavailable?'':editor?.hands?'，点击或拖到棋盘':'，点击或拖到空格')} aria-label={'选择棋子：'+(reserves?label+item.definition.name:text)}
             aria-description={reserves?item.count+' 枚':undefined}
             onPointerDown={e=>start(e,item)} onPointerMove={move} onPointerUp={end}
             onLostPointerCapture={cancelDrag} onPointerCancel={cancelDrag}
@@ -178,7 +182,7 @@ function HandTable({board,editor,zones,turn,disabled,selectedAction,onSelect,onM
     onPointerUpCapture={()=>setOver(undefined)} onPointerCancelCapture={()=>setOver(undefined)}>
     {box(top,'top')}
     <div className="game-table-board">
-      <Board {...board} onStore={editor||rules.visual?.recall?store:undefined} handTarget={drag?.target}/>
+      <Board {...board} onStore={editor?.hands&&disabled?undefined:editor||rules.visual?.recall?store:undefined} handTarget={drag?.target}/>
     </div>
     {box(bottom,'bottom')}
     {drag&&<span className="box-ghost" aria-hidden="true" style={{left:drag.x,top:drag.y}}><Token item={drag.item}/></span>}

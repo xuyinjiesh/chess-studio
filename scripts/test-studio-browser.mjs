@@ -490,8 +490,13 @@ try{
   // Use the saved design in the independent gallery player without publishing it.
   let galleryFixture={...await draft(),name:'震棋'};
   await page.route('**/gallery/shock-chess/v1/project.json',r=>r.fulfill({json:galleryFixture}));
+  // Deep links now open the player directly. Temporary free play keeps the original layout.
   await page.goto(server.resolvedUrls.local[0]+'#/gallery/shock-chess/v1');
-  await button('开始试玩').click();
+  await button('自由模式').click();
+  await expect(page.locator('.free-table [data-row="4"][data-col="3"]')).toHaveClass(/board-hole/);
+  await button('清空棋盘').click();
+  await button('退出自由模式').click();
+  await expect(page.locator('.gallery-play-board .piece-sprite').first()).toBeVisible();
   await expect(cell(4,3)).toHaveClass(/board-hole/);
   await page.locator('.game-table button[aria-label^="选择棋子"]').click();
   await cell(4,4).click();
@@ -502,11 +507,15 @@ try{
   await expect(page.locator('.gallery-step-count strong')).toHaveText('2');
   await expect(stack('black')).toContainText('1');
   galleryFixture={...captureFixture,name:'震棋'};
-  await page.reload();await button('开始试玩').click();
+  // Each synthetic fixture replaces the same published version in this isolated browser.
+  await page.evaluate(()=>localStorage.removeItem('chess-studio:gallery-play:1:shock-chess/v1'));
+  await page.reload();await ready();
   await captureAndRedeploy(page.locator('.gallery-step-count strong'),'悔棋');
   await capture('mobile-capture');
   galleryFixture={...cannonFixture,name:'震棋'};
-  await page.reload();await button('开始试玩').click();
+  // Each synthetic fixture replaces the same published version in this isolated browser.
+  await page.evaluate(()=>localStorage.removeItem('chess-studio:gallery-play:1:shock-chess/v1'));
+  await page.reload();await ready();
   await playCannon(page.locator('.gallery-step-count strong'));
   assert.deepEqual(errors,[]);
   console.log('PASS studio visual rules, blocking conditions, templates, cannon, AI preview, optional hands, capture and redeploy, triggers, mask, context menu, drag, flip, mobile, reload and gallery');

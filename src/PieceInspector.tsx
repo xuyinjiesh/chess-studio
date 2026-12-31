@@ -7,6 +7,7 @@ import { PieceIcon } from './Board';
 import { RangeEditor } from './RangeEditor';
 import { Modal } from './components';
 import { pieceBoxSides, returnsToHand } from './piece-box';
+import { CostumeEditor } from './CostumeEditor';
 import { pieceSymbol, sideLabel, type PieceType, type Project, type Side } from './model';
 import { ENGINE_NAMES } from './templates';
 import { asVisual, defaultRule, movementTemplate, type MovementTemplateId, type PieceRule, type VisualEvent } from './visual';
@@ -95,17 +96,19 @@ function TriggerEditor({events,type,project,onChange}:{
   </section>;
 }
 
-function Appearance({project,piece,onChange}:{project:Project;piece:PieceType;onChange:(patch:Partial<PieceType>)=>void}) {
+function Appearance({project,piece,onChange,side}:{side:Side;project:Project;piece:PieceType;onChange:(patch:Partial<PieceType>)=>void}) {
   return <div className="pi-fields">
     <label>棋子名称<input autoFocus maxLength={30} value={piece.name} onChange={e=>onChange({name:e.target.value})}/></label>
-    <label>外观<select value={piece.shape} onChange={e=>onChange({shape:e.target.value as PieceType['shape']})}>
+    <label>外观<select value={piece.costume?'custom':piece.shape} onChange={e=>onChange({costume:undefined,shape:e.target.value as PieceType['shape']})}>
+      {piece.costume&&<option value="custom">自定义</option>}
       {options({chess:'国际象棋',xiangqi:'中国象棋',token:'文字 / 符号',stone:'立体棋石'})}
     </select></label>
-    {piece.shape!=='stone'&&<>
+    {(piece.shape!=='stone'||piece.costume)&&<>
       <label>{sideLabel(project,'white')}符号<input value={piece.symbol} maxLength={8} onChange={e=>onChange({symbol:e.target.value})}/></label>
       <label>{sideLabel(project,'black')}符号<input maxLength={8} placeholder={piece.symbol} value={piece.blackSymbol||''}
         onChange={e=>onChange({blackSymbol:e.target.value||undefined})}/></label>
     </>}
+    <CostumeEditor current={side} piece={piece} project={project} change={onChange}/>
   </div>;
 }
 
@@ -141,7 +144,7 @@ function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSett
     if(!visual&&project.rules.engine==='custom') setPending(next);
     else update(next);
   };
-  const icon = <PieceIcon type={type} side={piece.neutral?'neutral':side} shape={piece.shape} symbol={pieceSymbol(piece,side)}/>;
+  const icon = <PieceIcon costume={piece.costume} type={type} side={piece.neutral?'neutral':side} shape={piece.shape} symbol={pieceSymbol(piece,side)}/>;
   const firstStep=!hex&&rule.move.dirs.includes(2)&&rule.doubleStep&&!rule.move.skip?.some(c=>c.row===-2&&!c.col);
   const count = project.pieces.filter(p=>p.type===type).length;
   return <div className="piece-inspector" style={{'--piece-white':project.ui.sideColors?.white,'--piece-black':project.ui.sideColors?.black} as CSSProperties}>
@@ -173,7 +176,7 @@ function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSett
       update(next);
       return true;
     }}/>}
-    {editing&&<Appearance project={project} piece={piece} onChange={patch=>update({...project,pieceTypes:project.pieceTypes.map(t=>t.id===type?{...t,...patch}:t)})}/>}
+    {editing&&<Appearance side={side} project={project} piece={piece} onChange={patch=>update({...project,pieceTypes:project.pieceTypes.map(t=>t.id===type?{...t,...patch}:t)})}/>}
     {!visual&&<p className="pi-notice">更改走法或触发器后，整局将从{ENGINE_NAMES[project.rules.engine]}切换为可视化规则，特殊规则需重新配置。</p>}
     {side==='black'&&<p className="pi-notice">以下走法图向上代表{sideLabel(project,side)}的前进方向。</p>}
     <section>
