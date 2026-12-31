@@ -1,6 +1,6 @@
 # 三思棋基础版
 
-实现入口：`scripts/sansi-game.mjs`（作品资料）、`scripts/rules/sansi.js`（可移植规则），生成 `public/gallery/sansi/v1/`。在作品广场搜索「三思棋」，或打开 `#/gallery/sansi/v1`。
+实现入口：`scripts/sansi-game.mjs`（作品资料）、`scripts/rules/sansi.js`（可移植规则），生成 `public/gallery/sansi/v1/`。该作品已从广场下架，保留规则与测试用快照。
 
 规则设计为大卷；以[摩点官方项目](https://zhongchou.modian.com/item/154700.html)及该项目所附[米宝映画教学](https://www.bilibili.com/video/BV1o9Ngz9EKo/)为依据。用户提供的[简短介绍](https://post.smzdm.com/p/aww3lk9g/)仅作辅助；教学视频明确铁骑走「田」字、创造范围包含神的一环和二环，宗师静止时兼有守卫、盾士和战车能力，采用这些说明。
 

@@ -38,12 +38,12 @@ const invalid=(s:GameState,m:Move)=>expect(hooks.onMove(s,m,project).valid).toBe
 const scenario=(kind:string,extras:Piece[])=>game(kind,[...project.pieces,...extras]);
 function view(s:GameState) { return validateCustomView({...hooks.getGameView(s),moves:hooks.getLegalMoves(s)},project); }
 
-describe('三思棋发布、选牌与回合',()=>{
-  it('publishes a self-contained attributed project with an 82-cell board and generated cover',()=>{
+describe('三思棋存档、选牌与回合',()=>{
+  it('keeps an unlisted project with an 82-cell board and generated cover',()=>{
     const entries=validateCatalog(JSON.parse(readFileSync(new URL('../public/gallery/index.json',import.meta.url),'utf8'))).entries;
-    const entry=entries.find(e=>e.id==='sansi')!;
-    expect(filterEntries(entries,'三思棋','')).toContainEqual(entry);expect(entry.author).toContain('大卷');
-    expect(entry.sources?.[0].url).toContain('154700');
+    expect(entries.some(e=>e.id==='sansi')).toBe(false);
+    expect(filterEntries(entries,'三思棋','')).toHaveLength(0);
+    expect(project.description).toContain('大卷');
     expect(project.rules.code).toBe(readFileSync(new URL('../scripts/rules/sansi.js',import.meta.url),'utf8'));
     expect(readFileSync(new URL('../public/gallery/sansi/v1/cover.svg',import.meta.url),'utf8')).toBe(galleryCover(project));
     expect(project.regions[0].cells).toHaveLength(18);

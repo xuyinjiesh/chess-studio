@@ -35,9 +35,9 @@ try {
   await button('筛选').click();
   await page.getByLabel('创作方式').selectOption('脚本规则');
   await expect(page.locator('.gallery-results')).toHaveText(length+' 款作品');
-  await page.getByLabel('棋盘类型').selectOption('异形');
+  await page.getByLabel('棋盘类型').selectOption('六边形');
   await expect(page.locator('.gallery-card')).toHaveCount(1);
-  await expect(title('三思棋')).toBeVisible();
+  await expect(title('六贯棋 · Hex')).toBeVisible();
   await button('重置').click();
   await button('收起').click();
   await page.setViewportSize({width:1366,height:768});

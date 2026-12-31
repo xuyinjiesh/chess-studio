@@ -8,6 +8,10 @@ const page=await browser.newPage({viewport:{width:1440,height:1000}});
 page.setDefaultTimeout(15000);
 const errors=[];page.on('pageerror',error=>errors.push(error.message));
 const project=JSON.parse(readFileSync('public/gallery/sansi/v1/project.json','utf8'));
+// Keep the archived game available only to this browser test.
+import { sansiGame } from './sansi-game.mjs';
+const {entry}=await sansiGame(process.cwd());
+await page.route('**/gallery/index.json*',route=>route.fulfill({json:{format:'qijing-gallery',version:1,entries:[entry]}}));
 const cell=(row,col)=>page.locator(`[role="grid"] [data-row="${row}"][data-col="${col}"]`);
 const count=page.locator('.gallery-step-count strong');
 const hand=side=>page.locator(`[data-zone-id="hand-${side}"]`);

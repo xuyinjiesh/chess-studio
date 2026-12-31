@@ -63,10 +63,10 @@ try{
   });
   await tick();assert.notDeepEqual(await titles(),start);
   await button('上一页').click();assert.deepEqual(await titles(),start);
-  await button('筛选').click();await page.getByLabel('棋盘类型').selectOption('异形');
+  await button('筛选').click();await page.getByLabel('棋盘类型').selectOption('六边形');
   await expect(cards).toHaveCount(1);await page.keyboard.press('Escape');
   await expect(page.locator('.gallery-refine')).toHaveCount(0);
-  await expect(page.locator('.gallery-grid')).toContainText('三思棋');
+  await expect(page.locator('.gallery-grid')).toContainText('六贯棋 · Hex');
   await button('全部作品').click();
   await page.setViewportSize({width:320,height:568});await tick();
   await page.locator('.gallery-card .gallery-bookmark').first().click();

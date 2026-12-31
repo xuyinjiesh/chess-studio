@@ -135,7 +135,7 @@ describe('curated puzzles and covers', () => {
 
   it('uses only known, non-overlapping pieces on playable squares in each preview frame', () => {
     const animated = entries.filter(hasFrames);
-    expect(animated.map(galleryKey)).toEqual(expect.arrayContaining(['hex/v1', 'wrestle-chess/v1', 'shock-chess/v1', 'sansi/v1']));
+    expect(animated.map(galleryKey)).toEqual(expect.arrayContaining(['hex/v1', 'wrestle-chess/v1', 'shock-chess/v1']));
     for (const e of animated) {
       const p = projectFor(e), frames = coverFrames(e, p);
       const outside = p.regions.filter(r => r.tag === 'board-void').flatMap(r => r.cells);
