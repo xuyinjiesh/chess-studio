@@ -8,7 +8,6 @@ import { originalGames } from './original-games.mjs';
 import { incidentGame } from './incident-game.mjs';
 import { intransitiveGame } from './intransitive-game.mjs';
 import { hexGame } from './hex-game.mjs';
-import { sansiGame } from './sansi-game.mjs';
 
 // Explicit maintenance command for curated games; never runs on build.
 // Existing unrelated publications and older revisions are preserved.
@@ -26,7 +25,6 @@ for (const side of ['white','black']) {
 }
 for (let col=0;col<6;col++) miniPieces.push({id:'river-'+col,type:'river-stone',side:'black',row:3,col});
 const games = [
-  await sansiGame(root),
   await hexGame(root),
   await intransitiveGame(root),
   await incidentGame(root),
@@ -46,7 +44,7 @@ const games = [
 ];
 // Estimated learning difficulty and typical duration, curated rather than measured.
 const profiles = {
-  sansi:['卡牌棋类','困难',35,true], hex:['抽象策略','简单',15,true],
+  hex:['抽象策略','简单',15,true],
   intransitive:['休闲益智','简单',10], 'incident-chess':['经典变体','困难',30,true],
   football:['原创棋类','中等',20], 'wrestle-chess':['原创棋类','中等',10],
   'mini-eternal':['经典变体','中等',15], 'shock-chess':['休闲益智','简单',5,true],
