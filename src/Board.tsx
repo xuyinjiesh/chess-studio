@@ -57,12 +57,12 @@ function PieceSprite({piece,definition,row,col,selected,exiting,entering,drag,in
   const body=useRef<HTMLDivElement>(null),previous=useRef({side:piece.side,type:piece.type}),arriving=useRef(entering);
   useEffect(()=>{
     const old=previous.current;previous.current={side:piece.side,type:piece.type};
-    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    if(body.current?.closest('[data-gallery-ink]')||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     if(old.side!==piece.side)body.current?.animate([{transform:'rotateY(0deg)'},{transform:'rotateY(90deg)',offset:.5},{transform:'rotateY(0deg)'}],{duration:320,easing:'ease-in-out'});
     else if(old.type!==piece.type)body.current?.animate([{transform:'scale(.7)',opacity:.4},{transform:'scale(1.12)'},{transform:'scale(1)',opacity:1}],{duration:300});
   },[piece.side,piece.type]);
   useEffect(()=>{
-    if(!invalid||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    if(!invalid||body.current?.closest('[data-gallery-ink]')||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     body.current?.animate([0,-6,6,-4,4,0].map(x=>({transform:`translateX(${x}px)`})),{duration:320});
   },[invalid]);
   return <div className={`piece-sprite ${selected?'is-selected':''} ${exiting?'is-exiting':''} ${drag?'is-dragging':''}`} data-piece-id={piece.id} style={{...position,transform:drag?`translate(${drag.x}px,${drag.y}px)`:position?.transform??`translate(${col*100}%,${row*100}%)`}} aria-hidden="true"><div className={`piece-body ${arriving.current?'is-arriving':''}`} ref={body}><PieceIcon costume={definition?.costume} type={piece.type} side={definition?.neutral?'neutral':piece.side} shape={definition?.shape} symbol={definition&&pieceSymbol(definition,piece.side)}/>{marker&&<span className="piece-status-marker">{marker}</span>}</div></div>;

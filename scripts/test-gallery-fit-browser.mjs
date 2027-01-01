@@ -8,7 +8,8 @@ page.setDefaultTimeout(6000);
 const errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 const entries=JSON.parse(readFileSync('public/gallery/index.json','utf8')).entries;
-const views=[[1920,1080],[1366,768],[1280,720],[768,1024],[360,640],[1024,600],[390,844],[320,568],[844,390],[568,320]];
+const ink=!!process.env.INK_TEST;
+const views=ink?[[1404,1872],[1872,1404],[825,1100],[1100,825],[768,1024],[1024,768]]:[[1920,1080],[1366,768],[1280,720],[768,1024],[360,640],[1024,600],[390,844],[320,568],[844,390],[568,320]];
 async function check(name) {
   const sizes=[];
   for(const [width,height] of views){
@@ -17,7 +18,7 @@ async function check(name) {
     const result=await page.evaluate(()=>{
       const fail=[],grid=document.querySelector('.gallery-fit [role=grid],.gallery-match .board-stage [role=grid]');
       const board=grid.getBoundingClientRect();
-      const controls='.match-tabs button,.gallery-back,.gallery-play-info .rule-actions .button,.gallery-play-info .rule-choices .button,.gallery-player-top button,.gallery-primary-actions button,.gallery-play-toolbar button,.gallery-turn,.gallery-stock,.gallery-match .floating-toolbar button';
+      const controls='.match-tabs button,.gallery-back,.gallery-play-info .rule-actions .button,.gallery-play-info .rule-choices .button,.gallery-player-top button,.gallery-player-top .theme-picker,.gallery-primary-actions button,.gallery-play-toolbar button,.gallery-turn,.gallery-stock,.gallery-match .floating-toolbar button';
       for(const el of [grid,...document.querySelectorAll(controls+',.game-table,.game-zone,.zone-item,.box-stack,.piece-box,.gallery-fit .board-frame')]){
         if(!el.getClientRects().length)continue;
         const b=el.getBoundingClientRect();
@@ -42,9 +43,14 @@ async function check(name) {
   console.log(name,sizes.join(' '));
 }
 try{
+  if(ink){
+    await page.goto(url+'#/gallery');
+    await page.getByLabel('外观主题').selectOption('ink');
+  }
   for(const {id,revision} of entries){
     await page.goto(url+'#/gallery/'+id+'/v'+revision);
     await expect(page.locator('.gallery-player')).toBeVisible();
+    if(ink)await expect(page.locator('.app')).toHaveAttribute('data-gallery-ink','true');
     await expect(page.getByText('开始试玩',{exact:true})).toHaveCount(0);
     await page.locator('.gallery-player [role=grid]').waitFor();
     await expect(page.locator('.gallery-player [role=grid]')).not.toHaveAttribute('aria-busy','true');

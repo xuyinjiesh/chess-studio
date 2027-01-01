@@ -1,8 +1,10 @@
+import {GalleryDisplay, usePanelCollapsed} from './gallery-display';
+import {MatchSplitter} from './MatchSplitter';
 import {freeStep,startFree,type FreePosition} from './free-play';
 import {useFreeTable,useSteps} from './DesignDesk';
 import { useTableFit } from './useTableFit';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Hand, ArrowLeft, RotateCcw, Undo2, Redo2, Maximize, Minimize, Users, Share2, Pause, ArrowRight, ChevronLeft, ChevronRight, Trophy, Copy, Download, Play } from 'lucide-react';
+import { type CSSProperties, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Hand, ArrowLeft, RotateCcw, Undo2, Redo2, PanelRightClose, PanelRightOpen, PanelBottomOpen, PanelBottomClose, Users, Share2, Pause, ArrowRight, ChevronLeft, ChevronRight, Trophy, Copy, Download, Play } from 'lucide-react';
 import { CustomRulePanel, useCustomPlay } from './custom-play';
 import { PieceIcon } from './Board';
 import { playBoardSound, playMoveSound } from './board-audio';
@@ -78,6 +80,8 @@ export function GalleryPlayer(props: PlayerProps) {
 
 function Match({ project, entry, game, restored, temporary, limit, versions, isFavorite, toggle, onCopy, onOnline, switchGame }: PlayerProps & Loaded & { switchGame: (load: Loaded) => void }) {
   const start = game.frames[0];
+  const {playerTools}=useContext(GalleryDisplay);
+  const [collapsed,setCollapsed]=usePanelCollapsed();
   const [panel,setPanel]=useState<Panel>('game');
   const [inspected,setInspected]=useState<Cell>();
   const [expanded,setExpanded]=useState(false);
@@ -85,6 +89,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
   const info=useRef<HTMLDivElement>(null);
   function openPanel(next:Panel,cell?:Cell){
     setExpanded(false);
+    if(next!=='game')setCollapsed(false);
     setPanel(next);
     setInspected(next==='pieces'?cell:undefined);
     setAutoReplay(false);
@@ -139,49 +144,12 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
   }
   const [stats, setStats] = useState<SearchResult | null>(null), [error, setError] = useState('');
   const [settings, setSettings] = useState(false), [promotion, setPromotion] = useState<Move | null>(null);
-  const [fullscreen, setFullscreen] = useState(false);
   const section = useRef<HTMLElement>(null);
-  const playArea = useRef<HTMLDivElement>(null), fullscreenButton = useRef<HTMLButtonElement>(null), nativeFullscreen = useRef(false);
+  const playArea = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { section.current?.closest('.gallery-page')?.scrollTo(0, 0); window.scrollTo(0, 0); }, []);
-  useEffect(() => {
-    const changed = () => {
-      if (nativeFullscreen.current && !document.fullscreenElement) { nativeFullscreen.current = false; setFullscreen(false); fullscreenButton.current?.focus(); }
-    };
-    document.addEventListener('fullscreenchange', changed);
-    return () => {
-      document.removeEventListener('fullscreenchange', changed);
-      if (nativeFullscreen.current && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-    };
-  }, []);
-  useEffect(() => {
-    if (!fullscreen) return;
-    const previous = document.body.style.overflow; document.body.style.overflow = 'hidden';
-    fullscreenButton.current?.focus();
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) { event.preventDefault(); exitFullscreen(); }
-    };
-    document.addEventListener('keydown', escape);
-    return () => { document.body.style.overflow = previous; document.removeEventListener('keydown', escape); };
-  }, [fullscreen]);
-  function exitFullscreen() {
-    setFullscreen(false);
-    if (nativeFullscreen.current && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-    nativeFullscreen.current = false;
-    fullscreenButton.current?.focus();
-  }
-  function toggleFullscreen() {
-    if (fullscreen) { exitFullscreen(); return; }
-    setFullscreen(true);
-    // Keep dialogs and theme styles inside the browser's fullscreen surface.
-    // Browsers without this API still get the same viewport-filling layout.
-    if (document.fullscreenEnabled && !document.fullscreenElement) {
-      nativeFullscreen.current = true;
-      try {
-        void document.documentElement.requestFullscreen().then(() => {
-          if (!section.current && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-        }).catch(() => { nativeFullscreen.current = false; });
-      } catch { nativeFullscreen.current = false; }
-    }
+  function togglePanel(){
+    if(!collapsed && guideOpen)openPanel('game');
+    setCollapsed(!collapsed);
   }
   current.current = live;
   const custom = useCustomPlay(project,state,!free);
@@ -296,10 +264,11 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
   function toggleFree(){
     cancel();openPanel('game');setSelected(undefined);
     if(free){setFree(undefined);return;}
+    setCollapsed(false);
     const position=startFree(project,state,custom.view.zones);
     scratch.reset(position);setFree(position);
   }
-  return <section ref={section} className={`gallery-player ${free?'free-table':''} ${fullscreen ? 'gallery-fullscreen' : ''}`} aria-label="作品试玩"
+  return <section ref={section} className={`gallery-player ${free?'free-table':''} ${collapsed?'panel-closed':''}`} aria-label="作品试玩"
     onContextMenu={event => {
       const target = (event.target as Element).closest<HTMLElement>('.board [data-row][data-col]');
       if (free||!target) return;
@@ -309,18 +278,35 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
       inspect(cell);
     }}>
     <div className="gallery-player-top">
-      <a className="gallery-back" aria-label="返回广场" href={galleryHash()} onClick={()=>{exitFullscreen();cancel();}}><ArrowLeft size={18}/><span>返回广场</span></a>
+      <a className="gallery-back" aria-label="返回广场" href={galleryHash()} onClick={cancel}><ArrowLeft size={18}/><span>返回广场</span></a>
       <h1 title={entry.title}>{entry.title}</h1>
+      <div className="gallery-turn" style={{'--turn-color':project.ui.sideColors?.[state.turn]} as CSSProperties} data-side={free||replay!==undefined||state.winner||progress?.done?undefined:state.turn} role="status">{free?'自由模式 · 不限回合':replay !== undefined ? '棋谱回放 · 第 ' + state.history.length + ' 步' : progress?.done ? progress.passed ? '挑战成功' : '挑战未完成' : state.winner ? state.winner === 'draw' ? '本局和棋' : `${sideLabel(project, state.winner)}获胜` : `${sideLabel(project, state.turn)}回合${thinking ? ' · 电脑思考中' : ''}`}
+          {progress && <span className="session-target"><Trophy size={14}/>{sideLabel(project,start.turn)} {limit} 步内取胜 · 已用 {progress.used} 步</span>}
+        </div>
+        {replay === undefined ? <div className="gallery-play-toolbar">
+          <SoundToggle className="button"/>
+          <button className="button" title="悔棋" onClick={() => free?scratch.undo():history()} disabled={free?!scratch.canUndo:!past.current.length}><Undo2 size={16}/>悔棋</button>
+          <button className="button" title="重做" onClick={() => free?scratch.undo(true):history(true)} disabled={free?!scratch.canRedo:!future.current.length}><Redo2 size={16}/>重做</button>
+          <button className="button" title={limit?'重新挑战':'重新开始'} onClick={() => freeUI?freeUI.reset():reset()}><RotateCcw size={16}/>{limit ? '重新挑战' : '重新开始'}</button>
+        </div> : <div className="gallery-play-toolbar">
+          <button className="button" onClick={() => seek()}>退出回放</button>
+          <button className="button primary" onClick={branch} disabled={!!state.winner || progress?.done}><Play size={14}/>从此步继续</button>
+        </div>}
       <div className="session-buttons">
         <BookmarkButton entry={entry} active={isFavorite} toggle={toggle}/>
         {!limit&&<button className="button free-switch" aria-pressed={!!free} aria-label={free?'退出自由模式':'自由模式'}
           title={free?'退出自由模式':'自由模式'} disabled={replay!==undefined} onClick={toggleFree}><Hand size={16}/><span>自由模式</span></button>}
         <button className="text-button" aria-label="分享局面" disabled={!!free} title={free?'退出自由模式后可分享正式局面':'分享局面与残局挑战'} onClick={() => setSharing('position')}><Share2 size={16}/><span>分享局面</span></button>
-        <button ref={fullscreenButton} className="button" aria-pressed={fullscreen} onClick={toggleFullscreen} aria-label={fullscreen?'退出全屏':'全屏试玩'} title={fullscreen ? '退出全屏 · Esc' : '全屏试玩'}>{fullscreen ? <Minimize size={16}/> : <Maximize size={16}/>} <span>{fullscreen ? '退出全屏' : '全屏'}</span></button></div></div>
+        {playerTools}
+        <button className="panel-toggle" aria-label={collapsed?'展开面板':'收起面板'} title={collapsed?'展开面板':'收起面板'}
+          onClick={togglePanel} aria-expanded={!collapsed} aria-controls="match-panel">
+          {collapsed?<><PanelRightOpen size={18}/><PanelBottomOpen size={18}/></>:<><PanelRightClose size={18}/><PanelBottomClose size={18}/></>}
+          <span>{collapsed?'展开':'收起'}</span>
+        </button>
+      </div>
+    </div>
     <div className="gallery-player-layout">
-      <div className={`gallery-play-board ${hasZones ? 'has-game-zones' : ''}`}><div className="gallery-turn" role="status">{free?'自由模式 · 不限回合':replay !== undefined ? '棋谱回放 · 第 ' + state.history.length + ' 步' : progress?.done ? progress.passed ? '挑战成功' : '挑战未完成' : state.winner ? state.winner === 'draw' ? '本局和棋' : `${sideLabel(project, state.winner)}获胜` : `${sideLabel(project, state.turn)}回合${thinking ? ' · 电脑思考中' : ''}`}
-          {progress && <span className="session-target"><Trophy size={14}/>{sideLabel(project,start.turn)} {limit} 步内取胜 · 已用 {progress.used} 步</span>}
-        </div>
+      <div className={`gallery-play-board ${hasZones ? 'has-game-zones' : ''}`}>
         <div className="gallery-fit" ref={playArea}>
           {freeUI?.table??<BoardTable zones={custom.view.zones} turn={custom.viewTurn} disabled={locked || botControlsSide(options,custom.viewTurn)}
             selectedAction={custom.selectedAction} onSelect={action=>{setSelected(undefined);custom.selectAction(action);}} onMove={submit}
@@ -332,18 +318,13 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
             }}/>}
         </div>
         <BoardLegend project={project}/>
-
-        {replay === undefined ? <div className="gallery-play-toolbar">
-          <SoundToggle className="button"/>
-          <button className="button" onClick={() => free?scratch.undo():history()} disabled={free?!scratch.canUndo:!past.current.length}><Undo2 size={16}/>悔棋</button>
-          <button className="button" onClick={() => free?scratch.undo(true):history(true)} disabled={free?!scratch.canRedo:!future.current.length}><Redo2 size={16}/>重做</button>
-          <button className="button" onClick={() => freeUI?freeUI.reset():reset()}><RotateCcw size={16}/>{limit ? '重新挑战' : '重新开始'}</button>
-        </div> : <div className="gallery-play-toolbar">
-          <button className="button" onClick={() => seek()}>退出回放</button>
-          <button className="button primary" onClick={branch} disabled={!!state.winner || progress?.done}><Play size={14}/>从此步继续</button>
+        {collapsed && !free && replay===undefined && <div className="collapsed-tools">
+          {(!!custom.view.actions.length || !!custom.view.choices?.length || custom.error) && rulePanel}
+          {(error||saveError)&&<p role="alert" className="error-box">{error||saveError}</p>}
         </div>}
       </div>
-      <aside className={expanded?'gallery-play-info expanded':'gallery-play-info'} data-panel={panel}>
+      {!collapsed&&<MatchSplitter/>}
+      <aside id="match-panel" hidden={collapsed} className={expanded?'gallery-play-info expanded':'gallery-play-info'} data-panel={panel}>
         <nav className="match-tabs" aria-label="游戏面板">
           {(Object.keys(panels) as Panel[]).map(key=><button key={key} aria-pressed={panel===key}
             onClick={()=>key==='game'&&panel==='game'?setExpanded(!expanded):openPanel(key===panel?'game':key,selected)}>{free&&key==='game'?'自由操作':panels[key]}</button>)}
@@ -355,7 +336,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
             <GalleryRules panel={panel} entry={entry} project={project} state={state} selected={inspected} onSelect={setInspected} onCopy={onCopy}/>
           </>:<>
         {freeUI?freeUI.tools:<>
-        {replay === undefined && rulePanel}
+        {!collapsed && replay === undefined && rulePanel}
         <div className="session-meta">
           <p className="gallery-step-count">已走 <strong>{state.history.length}</strong> 步</p>
           {temporary ? <span>临时局面</span> : <>
@@ -379,7 +360,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
           <div className="session-send">
 
             <button className="button" onClick={() => setSettings(true)}>开始人机对弈</button>
-            <button className="button" onClick={()=>{exitFullscreen();onOnline(project);}}><Users size={14}/>联机游玩</button>
+            <button className="button" onClick={()=>onOnline(project)}><Users size={14}/>联机游玩</button>
           </div>
           {error && <p className="error-box" role="alert">{error}</p>}
         </>)}

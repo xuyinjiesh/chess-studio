@@ -20,10 +20,10 @@ export function BoardTerrain({ project, flipped }: { project: Project; flipped: 
     {hasFootballPitch(project) && <path d={footballPitchPath} className="football-pitch-lines"/>}
     {project.regions.map(region => {
       if (region.tag === 'board-void') return null;
-      if (pattern === 'hex' && /^hex-edge-(top|bottom|left|right)$/.test(region.tag)) return <path key={region.id} className="hex-goal-edge" d={hexBoundaryPath(project.board, region.tag.slice(9), flipped)} stroke={region.color}/>;
+      if (pattern === 'hex' && /^hex-edge-(top|bottom|left|right)$/.test(region.tag)) return <path key={region.id} className="hex-goal-edge" data-edge={region.tag.slice(9)} d={hexBoundaryPath(project.board, region.tag.slice(9), flipped)} stroke={region.color}/>;
       const { fill, outline } = regionGeometry(region.cells, rows, cols, flipped, pattern, project.board.hexLayout), kind = terrainKind(region);
       const corner = kind === 'forbidden' ? region.cells.map(c => cellCenter(project.board,c,flipped)).sort((a,b)=>a.y-b.y||a.x-b.x)[0] : undefined;
-      return <g key={region.id} className={`terrain-zone terrain-${kind}`} style={{ '--region-color': region.color } as CSSProperties}>
+      return <g key={region.id} className={`terrain-zone terrain-${kind}`} data-terrain={region.tag} style={{ '--region-color': region.color } as CSSProperties}>
         <path className="terrain-fill" d={fill}/>
         {kind !== 'region' && <path className="terrain-texture" d={fill} fill={`url(#${id}-${kind === 'river' ? 'waves' : 'hatch'})`}/>}
         <path className="terrain-outline" d={outline}/>
@@ -39,7 +39,7 @@ export function BoardLegend({ project }: { project: Project }) {
   if (!regions.length && project.board.pattern !== 'xiangqi') return null;
   return <div className="board-legend" aria-label="棋盘地形图例">
     {project.board.pattern === 'xiangqi' && <><span><i className="legend-river"/>楚河汉界</span><span><i className="legend-palace"/>九宫</span></>}
-    {regions.map(region => <span key={region.id}><i className={`legend-${terrainKind(region)}`} style={{ '--region-color': region.color } as CSSProperties}/>{region.name}</span>)}
+    {regions.map(region => <span key={region.id}><i className={`legend-${terrainKind(region)}`} data-terrain={region.tag} style={{ '--region-color': region.color } as CSSProperties}/>{region.name}</span>)}
     {project.pieceTypes.some(t => t.neutral) && <span><i className="legend-stone"/>{project.pieceTypes.some(t=>t.neutral&&t.id==='river-stone')?'中立河石':'中立棋子'}</span>}
   </div>;
 }

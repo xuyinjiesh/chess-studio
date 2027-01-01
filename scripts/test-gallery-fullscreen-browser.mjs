@@ -9,8 +9,9 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 page.setDefaultTimeout(10000);
 const errors = []; page.on('pageerror', error => errors.push(error.message));
 const count = page.locator('.gallery-step-count strong');
-const full = () => page.getByRole('button', { name: '全屏试玩', exact: true });
-const exit = () => page.getByRole('button', { name: '退出全屏', exact: true });
+const button=name=>page.getByRole('button',{name,exact:true});
+const panel=page.locator('#match-panel'), grid=page.getByRole('grid');
+const toggle=page.locator('.panel-toggle');
 const cell = (row, col) => page.locator(`[role="grid"] [data-row="${row}"][data-col="${col}"]`);
 async function open(id) {
   await page.goto(url + `#/gallery/${id}/v1`);
@@ -20,12 +21,15 @@ async function open(id) {
 }
 async function fits() {
   await expect.poll(() => page.evaluate(() => {
-    const player = document.querySelector('.gallery-fullscreen'), board = player?.querySelector('[role="grid"]');
+    const player = document.querySelector('.gallery-player'), board = player?.querySelector('[role="grid"]');
     if (!player || !board) return false;
     const rect = player.getBoundingClientRect(), b = board.getBoundingClientRect();
     return Math.abs(rect.width - innerWidth) < 2 && Math.abs(rect.height - innerHeight) < 2 && b.width > 150 && b.left >= 0 && b.right <= innerWidth + 1 && player.scrollWidth <= innerWidth;
   })).toBe(true);
-  await expect(exit()).toBeInViewport();
+  await expect(toggle).toBeInViewport();
+  await expect(button('全屏试玩')).toHaveCount(0);
+  await expect(page.locator('.gallery-player-top')).toBeInViewport();
+  expect(await page.evaluate(()=>!document.fullscreenElement)).toBe(true);
 }
 try {
   mkdirSync('artifacts', { recursive: true });
@@ -34,61 +38,104 @@ try {
   const draft = await page.evaluate(() => localStorage.getItem('qijing-project-v1'));
   await open('shock-chess');
   await cell(4, 4).click(); await expect(count).toHaveText('1');
-  const normal = await page.getByRole('grid').boundingBox();
-  await full().click(); await expect(exit()).toHaveAttribute('aria-pressed', 'true'); await fits();
-  await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
-  await expect.poll(async () => (await page.getByRole('grid').boundingBox()).width).toBeGreaterThan(normal.width + 100);
-  await expect.poll(() => page.evaluate(() => {
-    const area = document.querySelector('.gallery-play-board').getBoundingClientRect();
-    return document.querySelector('[role="grid"]').getBoundingClientRect().height / area.height;
-  })).toBeGreaterThan(0.8);
-  await cell(4, 5).click(); await expect(count).toHaveText('2');
-  await page.screenshot({ path: 'artifacts/gallery-fullscreen-desktop.png', fullPage: true });
-  await exit().click(); await expect(full()).toHaveAttribute('aria-pressed', 'false');
-  await expect(count).toHaveText('2'); await expect(cell(4, 3)).toHaveAttribute('aria-label', 'd4 黑方棋石');
-  await expect.poll(() => page.evaluate(() => !document.fullscreenElement)).toBe(true);
-  await full().click(); await expect(exit()).toBeVisible();
-  await page.evaluate(() => document.exitFullscreen()); await expect(full()).toBeVisible(); await expect(count).toHaveText('2');
-  console.log('PASS native fullscreen, larger board, continued moves and state retained after button/browser exit');
+  await fits();
+  expect((await grid.boundingBox()).height).toBeGreaterThan(850);
+  await page.setViewportSize({width:1024,height:820});
+  await expect.poll(async()=>(await grid.boundingBox()).width).toBeLessThan(700);
+  const normal=(await grid.boundingBox()).width;
+  const splitter=page.getByRole('separator',{name:'调整面板大小'});
+  const rect=await splitter.boundingBox();
+  await page.mouse.move(rect.x+rect.width/2,rect.y+60);
+  await page.mouse.down();await page.mouse.move(rect.x-120,rect.y+60,{steps:5});await page.mouse.up();
+  await expect.poll(async()=>(await grid.boundingBox()).width).toBeLessThan(normal-60);
+  await splitter.press('Enter');
+  await expect.poll(async()=>(await grid.boundingBox()).width).toBeCloseTo(normal,0);
+  await button('收起面板').click();await expect(panel).toBeHidden();await fits();
+  await expect.poll(async()=>(await grid.boundingBox()).width).toBeGreaterThan(normal+12);
+  await cell(4,5).click();await expect(count).toHaveText('2');
+  await button('展开面板').click();
+  await expect(cell(4,3)).toHaveAttribute('aria-label','d4 黑方棋石');
+  await page.setViewportSize({width:390,height:844});
+  await button('悔棋').click();await expect(count).toHaveText('1');await fits();
+  await expect(splitter).toHaveAttribute('aria-orientation','horizontal');
+  await button('收起面板').click();await page.setViewportSize({width:844,height:390});await fits();
+  await expect(button('悔棋')).toBeInViewport();
+  await button('展开面板').click();
+  console.log('PASS single-page play, panel resizing, collapse, undo and rotation');
 
-  // Exercise the window-filling fallback used by mobile/embedded browsers.
-  await page.evaluate(() => Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: false }));
-  await page.setViewportSize({ width: 390, height: 844 });
-  await full().click(); await fits(); await expect(count).toHaveText('2');
-  await page.getByRole('button', { name: '悔棋', exact: true }).click(); await expect(count).toHaveText('1');
-  await page.screenshot({ path: 'artifacts/gallery-fullscreen-mobile.png', fullPage: true });
-  await page.setViewportSize({ width: 844, height: 390 }); await fits();
-  await expect(page.getByRole('button', { name: '悔棋', exact: true })).toBeInViewport();
-  await page.screenshot({ path: 'artifacts/gallery-fullscreen-landscape.png', fullPage: true });
-  await page.keyboard.press('Escape'); await expect(full()).toBeVisible(); await expect(count).toHaveText('1');
-  assert.equal(await page.evaluate(() => document.body.style.overflow), '');
-  console.log('PASS fullscreen fallback, mobile rotation, undo, Escape and restored scrolling');
+  await page.setViewportSize({width:1600,height:900});
+  await open('wrestle-chess');
+  await expect(page.locator('.box-stack')).toHaveCount(14);
+  await expect.poll(async()=>(await grid.boundingBox()).width).toBeGreaterThan(750);
+  const rook=page.locator('.box-bottom .box-stack').first();
+  await rook.dragTo(cell(2,1));
+  await expect(count).toHaveText('1');
+  await expect(page.locator('.box-top .piece-box')).toHaveClass(/on-turn/);
+  await page.screenshot({path:'artifacts/gallery-match-desktop.png',animations:'disabled'});
+  await button('悔棋').click();await expect(count).toHaveText('0');
+  await page.setViewportSize({width:825,height:1100});
+  await page.getByLabel('外观主题').selectOption('dark');
+  await expect(button('墨水屏模式')).toHaveCount(0);
+  await page.getByLabel('外观主题').selectOption('ink');
+  await page.reload();
+  await expect(page.getByLabel('外观主题')).toHaveValue('ink');
+  await expect(page.locator('.box-stack')).toHaveCount(14);
+  await fits();
+  await button('重新开始').click();
+  await expect(page.locator('.box-stack')).toHaveCount(14);
+  await page.locator('.box-bottom .box-stack').first().click();
+  await cell(2,1).click();await expect(count).toHaveText('1');
+  const fill=side=>page.locator('.box-art .letter-piece.'+side).first().evaluate(el=>getComputedStyle(el).backgroundColor);
+  assert.notEqual(await fill('black'),await fill('white'));
+  await expect(page.locator('.piece-sprite').first()).toHaveCSS('transition-duration','0s');
+  await expect(page.locator('.box-top .piece-box')).toHaveClass(/on-turn/);
+  await page.screenshot({path:'artifacts/gallery-ink-portrait.png'});
+  await button('收起面板').click();await page.setViewportSize({width:1100,height:825});await fits();
+  await cell(2,1).click({button:'right'});
+  await expect(panel).toHaveAttribute('data-panel','pieces');await expect(panel).toBeVisible();
+  await button('收起面板').click();await cell(0,1).click();await expect(count).toHaveText('2');
+  await button('展开面板').click();
+  await expect(page.locator('.box-bottom .piece-box')).toHaveClass(/on-turn/);
+  await page.screenshot({path:'artifacts/gallery-ink-landscape.png'});
+  await page.getByRole('link',{name:'返回广场'}).click();
+  await expect(page.locator('.ink-cover').first()).toBeVisible();
+  await expect.poll(async()=>await page.locator('.ink-cover').count()).toEqual(await page.locator('.gallery-card').count());
+  await page.screenshot({path:'artifacts/gallery-ink-catalog.png'});
+  await button('编辑器').click();await expect(page.locator('[data-gallery-ink]')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await expect(page.getByLabel('外观主题').locator('option[value="ink"]')).toHaveCount(0);
+  await button('作品广场').click();
+  await expect(page.getByLabel('外观主题')).toHaveValue('ink');
+  await page.getByLabel('外观主题').selectOption('light');
+  await expect(page.locator('[data-gallery-ink]')).toHaveCount(0);
+  console.log('PASS high-contrast tablet, saved preference, inspection and editor isolation');
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   for (const id of ['onitama', 'incident-chess', 'wrestle-chess', 'football', 'hex', 'mini-eternal', 'intransitive']) {
-    await open(id); await full().click(); await fits();
+    await open(id); await button('收起面板').click(); await fits();
     if (id === 'onitama') {
       await expect(page.locator('.game-table')).toBeVisible();
       await page.getByRole('button', { name: '抽取招式 · 开始对局' }).click();
       await expect(page.locator('.game-table .rule-card-grid')).toHaveCount(5);
       await fits();
-      await page.screenshot({ path: 'artifacts/gallery-fullscreen-cards.png', fullPage: true });
+      await page.screenshot({ path: 'artifacts/gallery-fit-cards.png', fullPage: true });
       await page.setViewportSize({ width: 390, height: 844 }); await fits();
-      await page.screenshot({ path: 'artifacts/gallery-fullscreen-mobile-cards.png', fullPage: true });
+      await page.screenshot({ path: 'artifacts/gallery-fit-mobile-cards.png', fullPage: true });
       await page.setViewportSize({ width: 1440, height: 1000 });
     }
+    await button('展开面板').click();
     await page.getByRole('link', { name: '返回广场', exact: true }).click();
     await expect(page.locator('.gallery-grid')).toBeVisible();
     await expect.poll(() => page.evaluate(() => !document.fullscreenElement)).toBe(true);
   }
-  await open('shock-chess'); await full().click();
+  await open('shock-chess');
   await page.getByRole('button', { name: '开始人机对弈', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeInViewport();
   await page.getByLabel('电脑难度').selectOption('easy');
   await page.getByRole('button', { name: '开始新的人机对局' }).click();
   await expect(page.locator('.bot-status')).toBeVisible(); await fits();
   await cell(4, 4).click(); await expect(count).toHaveText('2');
-  await exit().click(); await expect(count).toHaveText('2');
+  await button('收起面板').click(); await expect(count).toHaveText('2');
   assert.equal(await page.evaluate(() => localStorage.getItem('qijing-project-v1')), draft);
   assert.deepEqual(errors, []);
   console.log('PASS all gallery board shapes/zones, cleanup on return, AI dialog/reply and editor draft retained');

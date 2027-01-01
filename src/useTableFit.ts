@@ -12,11 +12,30 @@ export function useTableFit(ref:RefObject<HTMLDivElement|null>, enabled=true) {
       if(!slot || !table)return;
       const width=slot.clientWidth-4, height=slot.clientHeight-4;
       if(width<=0 || height<=0)return;
-      const limit=slot.closest('.gallery-fullscreen')?Infinity:
-        slot.closest('.gallery-detail-preview')?560:table.matches('.board-stage')?900:table.matches('.game-table')?680:560;
-      const natural=table.matches('.game-table,.board-stage') ? Math.min(limit,Math.max(width, height<240 ? 600 : 320)) : Math.min(width,limit);
-      table.style.setProperty('--table-width',natural+'px');
-      const scale=Math.min(1,(height-3)/Math.max(1,table.offsetHeight),width/Math.max(1,table.offsetWidth));
+      const player=slot.closest('.gallery-player');
+      const cards=table.matches('.with-shared-zone,.with-skill-zones');
+      // Keep a minimum line length on narrow screens. If the trays wrap, making
+      // the whole table narrower can make the board smaller in both dimensions.
+      const minimum=cards ? (height<360 && width>height?570:Math.min(width,390)) : Math.min(width,320);
+      const grid=table.querySelector<HTMLElement>('[role=grid]');
+      const natural=player ? Math.max(width,minimum)
+        : table.matches('.board-stage') ? Math.min(900,Math.max(width,height<240?600:320)) : Math.min(width,560);
+      const target=table;
+      function measure(size:number) {
+        target.style.setProperty('--table-width',size+'px');
+        return Math.min(1,Math.max(1,height-3)/Math.max(1,target.offsetHeight),width/Math.max(1,target.offsetWidth));
+      }
+      let scale=measure(natural);
+      // Prefer a native-size board and unscaled text. Compare the new geometry
+      // with the full-width layout, including the height of any wrapped cards.
+      if(player && grid && grid.offsetHeight && table.offsetHeight>height && natural>minimum){
+        const board=grid.closest<HTMLElement>('.board-frame');
+        const fraction=cards && board && width<=980 ? Math.max(0.5,board.offsetWidth/natural) : 1;
+        const excess=(table.offsetHeight-height+3)*grid.offsetWidth/grid.offsetHeight;
+        const initialWidth=grid.offsetWidth*scale;
+        scale=measure(Math.max(minimum,Math.floor(natural-excess/fraction)));
+        if(cards && grid.offsetWidth*scale<initialWidth-3)scale=measure(natural);
+      }
       table.style.setProperty('--table-scale',String(scale));
     }
     const resize=new ResizeObserver(fit);

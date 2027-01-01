@@ -1,6 +1,7 @@
+import { GalleryDisplay, useGalleryInk } from './gallery-display';
 import {freeStep,saveFree,startFree,type FreePosition,type FreeAction} from './free-play';
 import {useFreeTable} from './DesignDesk';
-import {Hand} from 'lucide-react';
+import {Hand, BookOpen, PencilLine} from 'lucide-react';
 import { useTableFit } from './useTableFit';
 import {Toolbox,categories} from './Toolbox';
 import {Assistant} from './Assistant';
@@ -575,8 +576,29 @@ export default function App(){
     if(tool!=='select'&&chosen?.type===brush.type&&chosen.side===brush.side)setTool('select');
   }
   const propertyLabel=categories.find(c=>c.id===tab)!.name;
-  return <div className={`app studio ${galleryMatch?'gallery-match':''} ${usesRedSide(project)?'red-side':''} ${!inGallery&&match?'is-playing':''} ${focused&&!inGallery?'focus-mode':''}`} style={{'--accent':themeAccent(project.ui.accent,theme)} as CSSProperties}>
-    <header className="app-header">
+  const [ink,setInk]=useGalleryInk();
+  const galleryTheme=inGallery||galleryMatch;
+  const inkActive=galleryTheme&&ink;
+  const themePicker=<div className="icon-button theme-picker">
+          {inkActive?<BookOpen size={17} aria-hidden="true"/>:themeMode==='system'?<Monitor size={17} aria-hidden="true"/>:themeMode==='dark'?<Moon size={17} aria-hidden="true"/>:<Sun size={17} aria-hidden="true"/>}
+          <ChevronDown size={12} aria-hidden="true"/>
+          <select aria-label="外观主题" title={inkActive?'墨水屏模式':themeModes[themeMode]} value={inkActive?'ink':themeMode} onChange={event=>{
+            const value=event.target.value;
+            if(galleryTheme)setInk(value==='ink');
+            if(value!=='ink')setThemeMode(value as ThemeMode);
+          }}>
+            <option value="light">{themeModes.light}</option>
+            <option value="dark">{themeModes.dark}</option>
+            <option value="system">{themeModes.system}</option>
+            {galleryTheme&&<option value="ink">墨水屏模式</option>}
+          </select>
+        </div>;
+  const playerTools=<>
+    <button className="match-editor" aria-label={online?'返回联机':'编辑器'} title={online?'返回联机':'编辑器'} onClick={()=>openEditor()}><PencilLine size={17}/></button>
+    {themePicker}
+  </>;
+  return <div data-gallery-ink={inkActive||undefined} className={`app studio ${galleryMatch?'gallery-match':''} ${usesRedSide(project)?'red-side':''} ${!inGallery&&match?'is-playing':''} ${focused&&!inGallery?'focus-mode':''}`} style={{'--accent':themeAccent(project.ui.accent,theme)} as CSSProperties}>
+    {!(galleryRoute.page==='gallery'&&galleryRoute.id)&&<header className="app-header">
       <span className="brand"><span className="brand-icon" aria-hidden="true"><PieceIcon type="n"/></span><span>棋局工坊</span></span>
       {inGallery?<nav className="top-nav" aria-label="主导航">
         <button className={!inGallery?'active':''} aria-current={!inGallery?'page':undefined} onClick={()=>openEditor()}>{online?'返回联机':'编辑器'}</button>
@@ -600,15 +622,7 @@ export default function App(){
       <div className="header-end">
 
         {!inGallery&&<button className="gallery-link" aria-label="作品广场" onClick={()=>{location.hash=galleryHash();}}><LayoutGrid size={16}/><span>作品广场</span></button>}
-        <div className="icon-button theme-picker">
-          {themeMode==='system'?<Monitor size={17} aria-hidden="true"/>:themeMode==='dark'?<Moon size={17} aria-hidden="true"/>:<Sun size={17} aria-hidden="true"/>}
-          <ChevronDown size={12} aria-hidden="true"/>
-          <select aria-label="外观主题" title={themeModes[themeMode]} value={themeMode} onChange={event=>setThemeMode(event.target.value as ThemeMode)}>
-            <option value="light">{themeModes.light}</option>
-            <option value="dark">{themeModes.dark}</option>
-            <option value="system">{themeModes.system}</option>
-          </select>
-        </div>
+        {themePicker}
       </div>
       {!inGallery&&<div className="project-actions">
           {!online&&<button className="button play-option" disabled={!!free||!!room||joining} onClick={()=>setDialog('bot')} aria-label="人机对弈" title="人机对弈"><Monitor size={16}/><span>人机对弈</span></button>}
@@ -620,8 +634,8 @@ export default function App(){
           </button>
           {!online&&<button className="button primary" onClick={start} title={free?'结束自由模式，返回编辑':'切换编辑 / 试玩 · Space'}>{match?<Square size={14}/>:<Play size={15}/>}<span>{match?'返回编辑':'开始试玩'}</span></button>}
         </div>}
-    </header>
-    {galleryRoute.page==='gallery'?<Suspense fallback={<main className="gallery-page gallery-empty" role="status">正在打开作品广场…</main>}><GalleryPage route={galleryRoute} onCopy={copyGalleryProject} onOnline={openGalleryRoom}/></Suspense>:<main className={free?'workspace free-table':'workspace'}>
+    </header>}
+    {galleryRoute.page==='gallery'?<Suspense fallback={<main className="gallery-page gallery-empty" role="status">正在打开作品广场…</main>}><GalleryDisplay.Provider value={{ink,playerTools}}><GalleryPage route={galleryRoute} onCopy={copyGalleryProject} onOnline={openGalleryRoom}/></GalleryDisplay.Provider></Suspense>:<main className={free?'workspace free-table':'workspace'}>
       <div className="editor-body">
 
         {!match&&<Toolbox project={project} tab={tab} brush={brush} onTab={selectTab} choose={chooseBrush} add={addType} help={()=>setDialog('help')} templates={()=>setDialog('templates')}/>}

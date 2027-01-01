@@ -1,4 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {GalleryDisplay} from './gallery-display';
+import {Board} from './Board';
+import {boardMetrics} from './board-geometry';
+import './gallery-ink.css';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark, Check, ChevronLeft, ChevronRight, Clock3, Dices, History, LayoutGrid, Play, Search, SlidersHorizontal, Star, Trophy, X } from 'lucide-react';
 import { galleryAsset, galleryHash, galleryKey, type GalleryEntry, categories, layouts, levels, methods } from './gallery-format';
 import { GALLERY_BASE, loadGalleryProject } from './gallery-client';
@@ -23,26 +27,36 @@ export function BookmarkButton({entry,active,toggle}:{entry:GalleryEntry;active:
 }
 
 function Diagram({entry,puzzle}:{entry:GalleryEntry;puzzle:boolean}) {
+  const {ink}=useContext(GalleryDisplay);
   const [project,setProject]=useState<Project>();
   const [animate,setAnimate]=useState(false), [step,setStep]=useState(0);
   const challenge=puzzle?challengeFor(entry):undefined;
   useEffect(()=>{
-    if (!puzzle && !hasFrames(entry)) return;
+    if (project || (!ink && !puzzle && !hasFrames(entry))) return;
     const abort=new AbortController();
     loadGalleryProject(entry,abort.signal).then(p=>{if(!abort.signal.aborted)setProject(p);}).catch(()=>{/* Keep the release cover. */});
     return ()=>abort.abort();
-  },[entry,puzzle]);
+  },[entry,puzzle,ink,project]);
   const covers=useMemo(()=>{
-    if(!project) return [];
+    if(ink||!project) return [];
     const frames=challenge?[challenge.pieces]:coverFrames(entry,project);
     if(frames.some(frame=>frame.some(pc=>!project.pieceTypes.some(t=>t.id===pc.type))))return [];
     return frames.map(pieces=>'data:image/svg+xml,'+encodeURIComponent(galleryCover({...project,pieces})));
-  },[project,challenge,entry]);
+  },[project,challenge,entry,ink]);
   useEffect(()=>{
-    if (!animate || covers.length<2 || window.matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    if (ink || !animate || covers.length<2 || window.matchMedia('(prefers-reduced-motion:reduce)').matches) return;
     const timer=setInterval(()=>setStep(v=>(v+1)%covers.length),930);
     return ()=>clearInterval(timer);
-  },[animate,covers]);
+  },[animate,covers,ink]);
+  if(ink&&project){
+    const {width,height}=boardMetrics(project.board);
+    const pieces=challenge?.pieces??coverFrames(entry,project)[0]??project.pieces;
+    return <div className="gallery-card-cover ink-cover" data-game={entry.id}>
+      <div style={{width:`min(100cqw, ${width/height*100}cqh)`}}>
+        <Board project={project} pieces={pieces} mini/>
+      </div>
+    </div>;
+  }
   return <div className="gallery-card-cover" data-game={entry.id} onPointerEnter={e=>setAnimate(e.pointerType==='mouse')} onPointerLeave={()=>{setAnimate(false);setStep(0);}}>
     <img alt="" loading="lazy" src={covers[step]??galleryAsset(GALLERY_BASE,entry,'cover.svg')}/>
 
@@ -81,6 +95,7 @@ function Card({entry,puzzle,active,onFavorite,onOpen}:{entry:GalleryEntry;puzzle
 }
 
 export function GalleryGrid({entries,shelf,group,filter:f,onBrowse,onFavorite,anchor,onAnchor}:Props) {
+  const {ink}=useContext(GalleryDisplay);
   const [open,setOpen]=useState(false);
   const tags=[...new Set(entries.flatMap(e=>e.tags))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
   const list=discover(entries,group,f,shelf);
@@ -95,19 +110,20 @@ export function GalleryGrid({entries,shelf,group,filter:f,onBrowse,onFavorite,an
     function measure(){
       if(!el)return;
       const width=el.clientWidth, height=el.clientHeight;
-      const cols=width>=1400?4:width>=870?3:width>=525?2:1;
+      const paper=ink&&width>=650;
+      const cols=paper&&height>=width?2:width>=1400?4:width>=870?3:width>=525?2:1;
       const gap=width<870?10:16;
-      const cardHeight=cols===1?136:230;
+      const cardHeight=paper?Math.max(245,width/cols*0.57):cols===1?136:230;
       const minimumRows=height>=2*172+gap?2:1;
       // Keep the pager's space stable, even on the last page and during filtering.
-      const rows=Math.max(minimumRows,Math.min(5,Math.floor((height+gap)/(cardHeight+gap))));
+      const rows=Math.max(minimumRows,Math.min(paper?Math.ceil(entries.length/cols):5,Math.floor((height+gap)/(cardHeight+gap))));
       setLayout(old=>old.cols===cols&&old.rows===rows?old:{cols,rows});
     }
     measure();
     const observer=new ResizeObserver(measure);
     observer.observe(el);
     return ()=>observer.disconnect();
-  },[]);
+  },[ink,entries.length]);
   const size=rows*cols, pages=Math.max(1,Math.ceil(list.length/size));
   const page=Math.min(pages-1,Math.floor(anchor/size));
   const start=page*size;

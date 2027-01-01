@@ -14,29 +14,6 @@
 @media(max-width:720px){.gallery-page{flex:none;overflow:visible;padding:22px}.gallery-detail-grid{grid-template-columns:1fr;gap:25px}.gallery-detail-preview{min-height:260px;max-height:400px;padding:28px}.gallery-detail-preview .board-frame{max-width:300px}.gallery-detail-intro h1{font-size:28px}.gallery-detail-summary{font-size:12px}.gallery-rules{margin-top:28px;padding-top:24px}.gallery-rules p{font-size:12px}.gallery-player-top{flex-wrap:wrap;gap:0}.gallery-player-layout{grid-template-columns:1fr;gap:12px}.gallery-play-info{padding:22px 0 0;border-left:0;border-top:1px solid var(--line)}.gallery-play-info h2{font-size:20px}.gallery-play-toolbar .button{padding:10px 14px}.gallery-moves{max-height:250px}.publish-body{grid-template-columns:1fr;padding:20px;gap:20px}.publish-preview{display:none}.publish-row{grid-template-columns:1.5fr 1fr}.publish-fields .field-label{font-size:12px}}
 @media(max-width:480px){.gallery-grid{grid-template-columns:1fr;gap:22px}.gallery-page{padding:20px 18px 30px}.gallery-play-toolbar{gap:7px}.gallery-play-toolbar .button{padding:9px 11px}}
 
-/* The same layout also fills the viewport when native fullscreen is unavailable. */
-.gallery-player.gallery-fullscreen{position:fixed;inset:0;z-index:40;width:100%;height:100dvh;padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
-.gallery-fullscreen .gallery-player-top{flex-shrink:0;margin-bottom:12px;gap:12px}
-.gallery-fullscreen .gallery-player-layout{flex:1;min-height:0;max-width:none;width:100%;grid-template-columns:minmax(0,1fr) 260px;gap:28px}
-.gallery-fullscreen .gallery-play-board{min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overscroll-behavior:contain;scrollbar-width:thin}
-.gallery-fullscreen .gallery-play-board>*{flex-shrink:0}
-.gallery-fullscreen .gallery-play-board>.board-frame,.gallery-fullscreen .gallery-play-board .game-table{width:var(--gallery-table-width,100%);max-width:100%;margin:0 auto}
-.gallery-fullscreen .game-table.with-skill-zones .game-table-board{max-width:none}
-.gallery-fullscreen .gallery-play-board>.custom-rule-panel{width:100%}
-.gallery-fullscreen .gallery-turn{margin:6px 0 14px}
-.gallery-fullscreen .gallery-play-toolbar{flex-wrap:wrap;margin:14px 0 4px;position:sticky;bottom:0;z-index:3;background:var(--surface);padding:4px 0}
-.gallery-fullscreen .gallery-play-info{min-height:0;overflow:auto;overscroll-behavior:contain;padding-top:8px}
-.gallery-fullscreen .gallery-moves{max-height:none}
-@media(max-width:720px){.gallery-player-top{gap:10px;justify-content:space-between}
-  .gallery-player.gallery-fullscreen{padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-  .gallery-fullscreen .gallery-player-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:12px}
-  .gallery-fullscreen .gallery-play-info{max-height:150px;padding:12px 0 0;border-left:0;border-top:1px solid var(--line)}
-  .gallery-fullscreen .gallery-play-info h2{font-size:18px}.gallery-fullscreen .gallery-step-count{margin:8px 0 12px}
-}
-@media(max-height:500px) and (min-aspect-ratio:6/5){
-  .gallery-fullscreen .gallery-player-layout{grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:minmax(0,1fr);gap:18px}
-  .gallery-fullscreen .gallery-play-info{max-height:none;border-top:0;border-left:1px solid var(--line);padding:8px 0 0 16px}
-}
 .gallery-heading {
   display: flex;
   align-items: center;
@@ -126,7 +103,7 @@
   object-fit: contain;
 }
 
-.gallery-card-cover span {
+.gallery-card-cover>span {
   position: absolute;
   top: 10px;
   right: 10px;

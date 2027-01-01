@@ -1,15 +1,118 @@
 .gallery-card-link .card-start {display:inline-flex;align-items:center}
 .gallery-card-link:hover .card-start {color:white;background:#116c55}
-.gallery-player-top h1 {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px}
-.gallery-player-top .gallery-back {display:flex;gap:6px;align-items:center;flex:none;font-size:13px}
-.gallery-player-top .session-buttons {gap:16px}
-.gallery-player-top .gallery-bookmark {display:grid;place-items:center}
+
+/* One match bar replaces the site header while a game is open. */
+.studio .gallery-page:has(.gallery-player) {
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.gallery-page .gallery-player-top {
+  display:flex;flex:none;align-items:center;gap:clamp(8px,1vw,20px);padding:8px 16px;
+  margin:0;border-bottom:1px solid var(--line);flex-wrap:nowrap;
+}
+.gallery-player-top .gallery-back {display:flex;gap:6px;align-items:center;flex:none;font-size:13px;min-height:36px}
+.gallery-player-top h1 {
+  font-size:17px;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+  border-left:1px solid var(--line);padding-left:14px;
+}
+.gallery-page .gallery-player-top .gallery-turn {
+  display:flex;align-items:center;gap:7px;flex:none;margin:0;font-size:14px;font-weight:550;
+}
+.gallery-turn[data-side]::before {
+  content:"";display:inline-block;width:12px;height:12px;border-radius:50%;
+  background:var(--turn-color,#fff);border:1px solid #808a85;
+}
+.gallery-turn[data-side=black]::before {background:var(--turn-color,#222)}
+.gallery-player-top .session-target {margin:0}
+.gallery-page .gallery-player-top .gallery-play-toolbar {
+  display:flex;align-items:center;justify-content:center;flex:none;flex-wrap:nowrap;gap:4px;margin:0 auto;
+}
+.gallery-player-top .session-buttons {gap:6px;flex:none}
+.gallery-player-top .gallery-bookmark {position:static;box-shadow:none}
+.studio :is(.panel-toggle,.match-editor),
+.studio .gallery-player-top :is(button,.theme-picker) {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;
+  height:36px;min-width:36px;min-height:0;padding:0 9px;border-radius:7px;
+  background:none;border:1px solid transparent;color:var(--s-ink);font-weight:500;
+  font-family:inherit;font-size:13px;white-space:nowrap;
+}
+.studio .gallery-player-top .panel-toggle {border-color:var(--line);color:var(--s-accent)}
+.studio .gallery-player-top :is(button:enabled,.theme-picker):hover {background:var(--s-soft)}
+.studio .gallery-player-top button:disabled {opacity:.42;cursor:default}
+.studio .gallery-player-top button:is(.primary,[aria-pressed=true],.gallery-bookmark[aria-pressed=true]) {
+  background:var(--s-tint);color:var(--s-accent);
+}
+.studio .gallery-player-top .theme-picker {gap:1px;padding-inline:4px}
+.panel-toggle svg:nth-child(2) {display:none}
+
+.gallery-page .gallery-player .gallery-player-layout {
+  --grip:20px;--dock:clamp(266px,var(--dock-width,clamp(290px,25vw,380px)),min(44vw,640px));
+  max-width:none;margin:0;gap:0;grid-template-columns:minmax(0,1fr) var(--grip) var(--dock);
+}
+.gallery-page .gallery-player .gallery-play-board {padding:6px 0 6px 8px}
 .gallery-page .gallery-player .gallery-play-info {
-  display:flex;flex-direction:column;overflow:hidden;padding:0 0 0 18px;
+  display:flex;flex-direction:column;overflow:hidden;border:0;padding:0 14px 0 4px;
 }
-.gallery-page .gallery-player:not(.gallery-fullscreen) .gallery-player-layout {
-  max-width:1120px;grid-template-columns:minmax(0,1fr) clamp(285px,30vw,355px);gap:24px
+.gallery-page .gallery-player .gallery-play-info[hidden] {display:none}
+.match-splitter {
+  position:relative;display:grid;place-items:center;touch-action:none;cursor:col-resize;user-select:none;
 }
+.match-splitter::before,.match-splitter::after {content:"";position:absolute;background:var(--line);width:1px;height:100%}
+.match-splitter::after {background:var(--s-muted);border-radius:2px;width:4px;height:42px}
+.match-splitter:is(:hover,:focus-visible)::after {background:var(--s-accent)}
+.gallery-page .gallery-player .gallery-fit .game-table-board {max-width:none}
+.gallery-page .gallery-play-board .board-legend {margin:4px 0;max-height:10dvh;overflow:auto}
+.gallery-play-board .collapsed-tools {max-height:24dvh;overflow:auto;align-self:center}
+.gallery-play-board .collapsed-tools .custom-rule-panel {
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;background:none;border:0;padding:2px;margin:0;
+}
+.gallery-play-board .collapsed-tools :is(p:not([role=alert]),details,.rule-skill-action small) {display:none}
+.gallery-play-board .collapsed-tools :is(.rule-actions,.rule-choices) {margin:0}
+.gallery-play-board .collapsed-tools .button {min-height:34px;padding:5px 12px}
+
+/* Rotate only the standard pair of reserve trays when both fit beside the board. */
+.gallery-play-board .gallery-fit {container:table-slot / size}
+@container table-slot (width > 980px) and (aspect-ratio > 21/20) {
+  .gallery-fit .game-table.with-skill-zones,
+  .gallery-fit .game-table.with-shared-zone:has(.with-diagram) {
+    grid-template-columns:minmax(0,1fr) clamp(285px,31cqh,390px);
+  }
+}
+@container table-slot (max-aspect-ratio: 21/20) and (min-width:510px) {
+  .gallery-fit .game-table.with-skill-zones:not(:has([data-zone-kind=offer])) {
+    grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "board" "bottom";
+  }
+  .gallery-fit .game-table.with-shared-zone:has(.with-diagram) {
+    grid-template-columns:minmax(0,1fr) 132px;
+    grid-template-areas:"top shared" "board shared" "bottom shared";
+  }
+  .gallery-fit .game-table.with-shared-zone:has(.with-diagram) .game-table-shared .game-zone-items {
+    grid-template-columns:1fr;
+  }
+  .gallery-fit .game-table.with-shared-zone:has(.with-diagram) .game-table-shared .zone-item {max-width:none}
+}
+@container table-slot (min-width:530px) and (max-aspect-ratio: 21/20) {
+  .gallery-fit .hand-table[data-reserves] .box-items {justify-content:space-evenly}
+}
+@container table-slot (aspect-ratio > 21/20) and (min-width: 530px) {
+  .studio .gallery-fit .hand-table.boxes-rows[data-reserves] {
+    --tray:clamp(80px,10cqh,112px);
+    grid-template-columns:var(--tray) minmax(0,1fr) var(--tray);
+    gap:clamp(6px,1.2cqh,18px);
+  }
+  .studio .gallery-fit .hand-table.boxes-rows[data-reserves] .piece-box {
+    height:auto;flex-direction:column;padding:6px;gap:6px;border-radius:10px;
+  }
+  .gallery-fit .hand-table[data-reserves] .piece-box header {flex:0 0 auto;gap:4px;justify-content:center}
+  .gallery-fit .hand-table[data-reserves] .piece-box header strong {display:block;font-size:11px}
+  .gallery-fit .hand-table[data-reserves] .piece-box .box-items {display:grid;grid-template-columns:1fr;gap:4px;max-height:none;width:100%}
+  .gallery-fit .hand-table[data-reserves] .piece-box .box-stack {padding:3px;touch-action:none}
+  .gallery-fit .hand-table[data-reserves] .piece-box .box-art {width:clamp(36px,7.4cqh,84px);max-width:100%}
+}
+@container table-slot (aspect-ratio > 21/20) and (max-height: 435px) and (min-width:530px) {
+  .studio .gallery-fit .hand-table.boxes-rows[data-reserves] {--tray:108px}
+  .gallery-fit .hand-table[data-reserves] .piece-box .box-items {grid-template-columns:1fr 1fr}
+}
+
 .match-tabs {display:flex;flex:none;border-bottom:1px solid var(--line)}
 .match-tabs button {
   flex:1;min-width:0;padding:10px 0;background:none;border:0;color:var(--s-muted);
@@ -30,49 +133,130 @@
 .match-content .session-timeline {margin:6px 0}
 .match-content .gallery-moves {max-height:none}
 .gallery-player .gallery-play-info .match-content .custom-rule-panel {font-size:12px;line-height:1.6}
-@media(max-width:850px) {
-  .gallery-player-top .session-buttons {gap:6px}
-  .gallery-player-top .session-buttons .text-button span {display:none}
-  .gallery-page .gallery-player:not(.gallery-fullscreen) .gallery-player-layout {gap:12px;grid-template-columns:minmax(0,1fr) 245px}
-  .gallery-page .gallery-player .gallery-play-info {padding:0 0 0 8px}
-  .gallery-player-top h1 {font-size:15px}
+
+@media(max-width:1220px) {
+  .gallery-player-top .session-buttons {gap:2px}
+  .gallery-player-top .session-buttons button span {display:none}
+  .studio .gallery-player-top .session-buttons button {padding:0 7px}
+  .gallery-player-top .session-target {font-size:11px}
+}
+@media(min-width:762px) and (max-width:1220px) {
+}
+@media(max-width:980px) {
+  .gallery-page .gallery-player .gallery-player-layout {--dock:clamp(230px,var(--dock-width,265px),42vw);--grip:15px}
+  .gallery-page .gallery-player .gallery-play-info {padding:0 6px 0 2px}
+  .gallery-player-top .gallery-back span,.studio .gallery-player-top .match-editor {display:none}
+  .gallery-player-top h1 {font-size:15px;padding-left:0;border:0}
+  .gallery-page .gallery-player-top {padding:5px 10px;gap:5px}
   .match-content .session-send .button {font-size:11px}
+  .gallery-player-top .session-buttons {gap:0}
+  .studio .gallery-player-top .gallery-play-toolbar button {padding:0 6px;font-size:12px}
+  .gallery-player-top .gallery-turn:has(.session-target){flex-direction:column;gap:0}
+  .gallery-player-top .gallery-turn:has(.session-target)::before{display:none}
 }
-@media(max-width:720px) and (orientation:portrait) {
-  .gallery-page .gallery-player .gallery-player-layout,
-  .gallery-page .gallery-player:not(.gallery-fullscreen) .gallery-player-layout {
-    grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) clamp(123px,21dvh,168px);gap:5px;position:relative;
-  }
-  .gallery-page .gallery-player .gallery-play-info {
-    padding:0;max-height:none;flex-direction:column-reverse;background:var(--surface);border-left:0;
-  }
-  .studio .gallery-page .gallery-player .gallery-player-layout:has(.gallery-play-info:is(:not([data-panel=game]),.expanded)) {
-    grid-template-rows:minmax(0,1fr) min(38dvh,350px);
-  }
-  .match-tabs {border-top:1px solid var(--line);border-bottom:0}
-  .match-tabs button {padding:7px 0}
-  .match-content {padding:5px 2px}
-  .match-content .session-meta {margin:2px 0 6px}
-  .gallery-player-top .gallery-back span,.gallery-player-top .session-buttons .button span {display:none}
-  .gallery-player-top .session-buttons .button {min-width:32px}
-  .gallery-page .gallery-player .gallery-player-top {gap:10px}
-  .gallery-player .gallery-play-info .match-content .custom-rule-panel {padding:4px 6px;gap:3px}
-  .gallery-player .gallery-play-info .custom-rule-panel .rule-actions {display:flex;gap:4px;flex-wrap:wrap}
-  .gallery-player .gallery-play-info .custom-rule-panel .rule-actions .button {flex:1;min-width:106px;font-size:11px;padding:4px}
-}
-@media(orientation:landscape) and (max-height:540px) {
-  .gallery-page .gallery-player:not(.gallery-fullscreen) .gallery-player-layout {grid-template-columns:minmax(0,1fr) minmax(184px,30%);gap:6px}
+@media(max-width:860px) and (orientation:landscape), (max-height:540px) and (orientation:landscape) {
+  .gallery-page .gallery-player .gallery-player-layout {--dock:clamp(178px,var(--dock-width,30vw),45vw);--grip:12px}
+  .gallery-page .gallery-player-top {padding:2px 5px}
+  .gallery-page .gallery-player .gallery-play-board {padding:2px 0 2px 3px}
+  .gallery-page .gallery-player-top .gallery-turn {font-size:12px}
+  .studio .gallery-player-top .gallery-play-toolbar button {font-size:0;gap:0}
+  .studio .gallery-player-top .gallery-play-toolbar button:not(:has(svg)),.studio .gallery-player-top .gallery-play-toolbar button.primary {font-size:11px}
+  .gallery-player-top .gallery-turn::before {display:none}
   .match-tabs button {padding:5px 0;font-size:12px}
   .match-content {padding:4px 0}
   .match-content .session-send {grid-template-columns:1fr}
-  .gallery-player-top .session-buttons .button span {display:none}
-  .gallery-player-top .gallery-back span {display:none}
   .gallery-player .gallery-play-info .match-content .custom-rule-panel {font-size:11px;padding:4px}
 }
-@media(max-width:720px) and (orientation:portrait){
+@media(orientation:portrait) {
+  .gallery-page .gallery-player .gallery-player-layout {
+    --dock:clamp(118px,var(--dock-height,clamp(130px,20dvh,260px)),45dvh);
+    grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--grip) var(--dock);
+  }
+  .gallery-page .gallery-player .gallery-player-layout:has(.gallery-play-info:is(:not([data-panel=game]),.expanded)) {
+    --dock:clamp(135px,var(--dock-height,min(38dvh,465px)),50dvh);
+  }
+  .match-splitter {cursor:row-resize}
+  .match-splitter::before {height:1px;width:100%}
+  .match-splitter::after {height:4px;width:42px}
+  .panel-toggle svg:first-child {display:none}
+  .panel-toggle svg:nth-child(2) {display:block}
+  .gallery-page .gallery-player .gallery-play-info {padding:0 10px;flex-direction:column-reverse}
+  .gallery-page .gallery-player .gallery-play-board {padding:4px 6px 0}
+  .match-tabs {border-top:1px solid var(--line);border-bottom:0}
+  .match-tabs button {padding:8px 0}
+  .match-content {padding:5px 2px}
+  .match-content .session-meta {margin:2px 0 6px}
+  .gallery-player .gallery-play-info .match-content .custom-rule-panel {padding:4px 6px;gap:3px}
+  .gallery-player .gallery-play-info .custom-rule-panel .rule-actions {display:flex;gap:4px;flex-wrap:wrap}
+  .gallery-player .gallery-play-info .custom-rule-panel .rule-actions .button {flex:1;min-width:106px;font-size:11px;padding:4px}
   .match-tabs button:first-child[aria-pressed=true]::after {
     content:"";display:inline-block;width:5px;height:5px;margin-left:7px;
     border-top:1px solid;border-left:1px solid;transform:rotate(45deg);
   }
   .expanded .match-tabs button:first-child[aria-pressed=true]::after {transform:rotate(225deg);vertical-align:3px}
+}
+@media(max-width:760px) and (orientation:portrait), (max-width:540px) {
+  .gallery-page .gallery-player .gallery-player-top {
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 5px;padding:3px 8px;
+  }
+  .gallery-player-top .gallery-back {min-width:28px}
+  .gallery-player-top .session-buttons {grid-column:3;grid-row:1}
+  .gallery-page .gallery-player-top .gallery-turn {grid-column:1 / 3;grid-row:2;font-size:12px;gap:4px;flex-wrap:wrap}
+  .gallery-player-top .gallery-turn .session-target {margin:0;font-size:10px}
+  .gallery-page .gallery-player-top .gallery-play-toolbar {grid-column:3;grid-row:2;margin-right:0}
+  .studio .gallery-player-top .gallery-play-toolbar button {font-size:0;gap:0}
+  .studio .gallery-player-top .gallery-play-toolbar button:not(:has(svg)),.studio .gallery-player-top .gallery-play-toolbar button.primary {font-size:11px}
+  .gallery-page .gallery-player .gallery-player-layout {--grip:12px}
+}
+@media(max-width:370px) {
+  .studio .gallery-player-top .session-buttons button {padding:0 4px;min-width:31px}
+  .gallery-page .gallery-player .gallery-player-top {padding:2px 4px;gap:0 3px}
+}
+.gallery-page .gallery-player.panel-closed .gallery-player-layout {
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+}
+.gallery-page .gallery-player.panel-closed .gallery-play-board {padding:4px}
+
+/* Use the width of portrait tablets to keep both play and history within reach. */
+@media (orientation:portrait) and (min-width:700px) {
+  .gallery-page .gallery-player .gallery-player-layout {--dock:clamp(148px,var(--dock-height,clamp(188px,18dvh,255px)),45dvh)}
+  .gallery-player:not(.free-table) .gallery-play-info[data-panel=game] .match-content {
+    display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-content:start;
+    column-gap:18px;grid-template-areas:"prompt meta" "prompt timeline" "actions moves";
+  }
+  .gallery-player .match-content .custom-rule-panel {grid-area:prompt;align-self:start}
+  .match-content .session-meta {grid-area:meta;margin:0}
+  .match-content .session-send,.match-content .bot-status,.match-content .session-note {grid-area:actions;align-self:start}
+  .match-content .session-timeline {grid-area:timeline;margin-block:3px}
+  .match-content .gallery-moves {grid-area:moves;margin:0}
+}
+@media (max-width:540px) {
+  .gallery-page .gallery-player-top .gallery-turn:has(.session-target){align-items:start}
+}
+
+/* On a short landscape screen put the hand, swap card and reserve in one column. */
+@media (orientation:landscape) and (max-height:540px) {
+  .gallery-page .gallery-play-board .game-table.with-shared-zone:has(.with-diagram) {
+    grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+    grid-template-areas:"board top" "board shared" "board bottom";
+  }
+  .gallery-page .gallery-play-board .game-table:has(.with-diagram) .game-zone-items {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;
+  }
+  .gallery-page .gallery-play-board .game-table:has(.with-diagram) .game-table-shared .game-zone {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  }
+  .gallery-page .gallery-play-board .game-table:has(.with-diagram) .game-table-shared .game-zone-items {
+    grid-area:1/2/3/3;grid-template-columns:minmax(0,1fr);
+  }
+  .gallery-page .gallery-play-board .game-table .game-zone .zone-item.with-diagram {
+    grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;max-width:none;justify-items:start;
+  }
+  .gallery-page .gallery-play-board .game-zone .zone-item.with-diagram .rule-card-grid {grid-row:1/3;grid-column:2}
+  .gallery-page .gallery-play-board .game-zone .zone-item.with-diagram .rule-card-footer {grid-column:1;grid-row:2}
+  .gallery-page .gallery-play-board .game-zone .zone-item.with-diagram small {display:none}
+  .gallery-page .gallery-play-board .game-table .game-zone[data-zone-kind=offer] .zone-item {padding:4px}
+  .gallery-page .gallery-play-board .game-table .game-zone[data-zone-kind=offer] .rule-card-footer {display:none}
+  .gallery-page .gallery-play-board .game-zone:has(.game-zone-empty) .game-zone-heading span {display:none}
+  .gallery-page .gallery-play-board .board-legend {margin:0;padding:2px;gap:1px 8px}
 }

@@ -130,9 +130,9 @@ try{
   await snap('gallery-free-mobile');
   await expect(btn('退出自由模式')).toBeVisible();
   await page.setViewportSize({width:1280,height:840});
-  await btn('全屏试玩').click();await expect(btn('退出全屏')).toBeVisible();
+  await btn('收起面板').click();await expect(btn('展开面板')).toBeVisible();
+  await btn('展开面板').click();
   await click('清空棋盘');await click('退出自由模式');
-  await btn('退出全屏').click();
   await expect(page.locator('.gallery-play-board .piece-sprite').first()).toBeVisible();
   assert.deepEqual(errors,[]);
   console.log('PASS free moves, supply, cancellation, apply, undo, costume, image uploads, drawing, play, reload, mobile');

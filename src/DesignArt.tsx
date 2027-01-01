@@ -10,7 +10,7 @@ export function CustomFace({design,side,symbol}:{design:Costume;side:Side;symbol
   const {chars,columns,size}=pieceLetterLayout(symbol);
   const rows=Math.ceil(chars.length/columns), step=size*.92;
   const plain=design.cut==='plain';
-  return <svg className="custom-face" viewBox="0 0 100 100" aria-hidden="true" style={{width:design.scale+'%',height:design.scale+'%'}}>
+  return <svg className="custom-face" data-face={side} viewBox="0 0 100 100" aria-hidden="true" style={{width:design.scale+'%',height:design.scale+'%'}}>
     {!plain&&<path d={facePaths[design.cut]} transform={design.cut==='shogi'&&side==='black'?'rotate(180 50 50)':undefined} strokeLinejoin="round" strokeWidth="4" stroke={edge} fill={fill}/>}
     {image?<image href={image} x={plain?0:16} y={plain?0:16} height={plain?100:68} width={plain?100:68}/>:<g fill={ink} textAnchor="middle" dominantBaseline="central" fontFamily={fonts[design.font]} fontSize={step} fontWeight="bold">
       {chars.map((ch,i)=>{

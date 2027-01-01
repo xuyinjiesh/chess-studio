@@ -3,10 +3,9 @@ body .studio.app:has(.gallery-player), body .studio.app.gallery-match {
 }
 .studio .gallery-page:has(.gallery-player) {
   display:flex;flex:1;flex-direction:column;min-height:0;overflow:clip;
-  padding-block:clamp(6px,1.5dvh,18px);scrollbar-gutter:auto;
+  padding:0;scrollbar-gutter:auto;
 }
 .gallery-page .gallery-player {display:flex;flex-direction:column;flex:1;min-height:0}
-.gallery-page .gallery-player-top {margin-bottom:8px;flex-wrap:nowrap}
 .gallery-page .gallery-player-layout {
   flex:1;min-height:0;width:100%;grid-template-rows:minmax(0,1fr);align-items:stretch;
 }
@@ -24,8 +23,6 @@ body .studio.app:has(.gallery-player), body .studio.app.gallery-match {
 .gallery-page .gallery-play-info {
   min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
 }
-.gallery-page .gallery-player .gallery-turn {margin:4px 0 6px}
-.gallery-page .gallery-player .gallery-play-toolbar {margin:6px 0 0;padding:0;position:static}
 :is(.gallery-page .gallery-play-board,.studio.gallery-match) .game-table {gap:7px}
 :is(.gallery-page .gallery-play-board,.studio.gallery-match) .game-zone {padding:6px 8px}
 :is(.gallery-page .gallery-play-board,.studio.gallery-match) .game-zone-items {flex-wrap:wrap;max-height:none;overflow:visible}
@@ -35,35 +32,10 @@ body .studio.app:has(.gallery-player), body .studio.app.gallery-match {
 .studio.gallery-match.is-playing .canvas .board-viewport {flex:1;height:auto;max-height:none;padding:0;align-items:center;justify-content:center;overflow:clip}
 .studio.gallery-match .canvas .custom-rule-panel {max-height:20dvh;overflow:auto}
 @media(max-width:720px), (max-height:540px) {
-  .studio .gallery-page:has(.gallery-player) {padding:6px 10px}
-  .gallery-page .gallery-player-top {margin-bottom:4px}
-  .gallery-page .gallery-player .gallery-play-toolbar {gap:5px;flex-wrap:nowrap}
-  .gallery-page .gallery-play-toolbar .button,
-  .gallery-page .gallery-player-top .button {min-height:32px;padding:6px;white-space:nowrap;gap:3px}
   .gallery-page .session-meta,.gallery-page .session-timeline {margin:3px 0}
   .gallery-page .gallery-play-info h2 {font-size:16px}
   .gallery-page .gallery-player .gallery-play-info {padding:6px 4px}
   .studio.gallery-match .canvas-bottom {margin-top:4px}
-}
-@media(max-width:720px) and (orientation:portrait) {
-  .gallery-page .gallery-player .gallery-player-layout {
-    grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) min(26dvh,175px);gap:8px;
-  }
-  .gallery-page .gallery-player .gallery-player-layout {grid-template-rows:minmax(0,1fr) min(22dvh,160px)}
-}
-@media(orientation:landscape) and (max-height:540px) {
-  .gallery-page .gallery-player .gallery-player-layout {
-    grid-template-columns:minmax(0,1fr) minmax(230px,36%);grid-template-rows:minmax(0,1fr);gap:12px;
-  }
-  .gallery-page .gallery-player .gallery-play-info {max-height:none;border-top:0}
-  .gallery-page .gallery-player .gallery-turn {font-size:12px;margin:0}
-  .gallery-page .gallery-player .gallery-play-toolbar .button svg {display:none}
-  .gallery-page .gallery-player .gallery-play-toolbar .button:first-child svg {display:block}
-  .gallery-page .gallery-player .gallery-play-toolbar {margin-top:2px}
-  .gallery-page .gallery-player-top {height:32px}
-}
-@media(max-width:720px) and (orientation:landscape) and (min-height:541px) {
-  .gallery-page .gallery-player-layout {grid-template-columns:minmax(0,1fr) 240px}
 }
 .gallery-page .gallery-play-info .custom-rule-panel {padding:8px;margin:0 0 8px;display:flex;flex-direction:column;gap:5px}
 .gallery-page .gallery-play-info .custom-rule-panel :is(p,.rule-actions,.rule-choices) {margin:0}
@@ -75,8 +47,6 @@ body .studio.app:has(.gallery-player), body .studio.app.gallery-match {
 :is(.gallery-page .gallery-play-board,.studio.gallery-match) .game-zone-items {padding:1px}
 :is(.gallery-page .gallery-play-board,.studio.gallery-match) .game-zone .zone-item {padding:5px;gap:3px}
 @media(orientation:landscape) and (max-height:540px) {
-  .studio:has(.gallery-player) .app-header {flex-basis:36px;min-height:0}
-  .studio:has(.gallery-player) .app-header .brand-icon {width:26px;height:26px}
   :is(.gallery-page .gallery-play-board,.studio.gallery-match) .game-table {gap:3px}
   :is(.gallery-page .gallery-play-board,.studio.gallery-match) .game-zone {padding:3px}
   :is(.gallery-page .gallery-play-board,.studio.gallery-match) .game-zone:has(.game-zone-empty) {display:flex;align-items:center;justify-content:space-between}
@@ -127,12 +97,9 @@ body .studio.app:has(.gallery-player), body .studio.app.gallery-match {
   :is(.gallery-fit,.gallery-match) .game-zone[data-zone-id="offer"] .zone-item .rule-card-heading strong {font-size:12px}
 }
 @media(max-height:620px) {
-  .gallery-page .gallery-player .gallery-play-toolbar .button {min-height:31px;padding-block:4px}
   .gallery-page .gallery-play-board .board-legend {margin:3px 0}
-  .gallery-page .gallery-player .gallery-turn {margin:0}
 }
 @media(orientation:landscape) and (max-height:540px) {
-  .gallery-page .gallery-player .gallery-player-layout {grid-template-columns:minmax(0,1fr) minmax(174px,28%);gap:6px}
   .gallery-page .gallery-play-board .game-table:not(.hand-table) {
     grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);
     grid-template-areas:"top board bottom";

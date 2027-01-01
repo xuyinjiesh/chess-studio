@@ -1,0 +1,181 @@
+/* Local, paper-white palette, independent of the editor's selected colour scheme. */
+html .app.studio[data-gallery-ink] {
+  color-scheme:light;
+  --s-panel:white;--s-ink:black;--s-muted:#222;--s-soft:white;--s-line:#555;
+  --s-accent:black;--s-tint:#e6e6e6;--s-shadow:none;--s-canvas:white;
+  --accent:black!important;--muted:#222;--soft:white;
+  --stone-mid:white;--stone-light:white;--stone-edge:black;--stone-symbol:black;
+  background:white;color:black;
+  /* Residual colours in user artwork, custom terrain and icons. */
+  filter:grayscale(1);
+}
+[data-gallery-ink] *,[data-gallery-ink] *::before,[data-gallery-ink] *::after {
+  transition:none!important;animation:none!important;
+  scroll-behavior:auto!important;box-shadow:none!important;text-shadow:none!important;
+  -webkit-tap-highlight-color:transparent;
+}
+[data-gallery-ink] :is(.piece-sprite.is-exiting,.piece-grain,.stack-back,.stone-texture,.palace-texture,.terrain-frame,.terrain-shore) {display:none}
+[data-gallery-ink] :is(.piece-body,.piece-artwork,.studio-chess,.board-surface,.box-ghost,.token,.stone,.piece-sprite) {filter:none!important}
+[data-gallery-ink] .piece-sprite:not(.is-dragging) .piece-body {transform:none}
+[data-gallery-ink] .brand-icon {background:black}
+[data-gallery-ink] .brand-icon path:nth-child(n+2) {stroke:black}
+[data-gallery-ink] :is(.gallery-page,.app-header,.gallery-catalog,.gallery-card,.gallery-card-cover,.gallery-refine,.modal,.custom-rule-panel,.game-zone,.zone-item,.bot-status,.piece-box,.gallery-play-info) {
+  background:white!important;color:black!important;
+}
+[data-gallery-ink] :is(.gallery-card,.gallery-card-cover,.gallery-card-link,.gallery-refine,.game-zone,.zone-item,.piece-box,.custom-rule-panel,.session-timeline,.button,.card-start,.gallery-bookmark,.gallery-search,.gallery-pager button) {
+  border-radius:5px;
+}
+[data-gallery-ink] :is(.gallery-card,.gallery-search,.gallery-refine,.modal,.gallery-bookmark,.custom-rule-panel,.gallery-pager button,.game-zone,.zone-item,.piece-box,.button,.card-start) {
+  border:1px solid #333;
+}
+html [data-gallery-ink] :is(input:not([type=range]),select,.button,.gallery-bookmark,.gallery-filter,.gallery-more,.gallery-random,.card-start,.gallery-pager button) {
+  color:black;background:white;border-color:black;
+}
+html [data-gallery-ink] :is(button.primary,.gallery-bookmark[aria-pressed=true],.match-tabs button[aria-pressed=true],.gallery-pager button[aria-current],.session-move[aria-current],.rule-choices button[aria-pressed=true],.segmented button.active) {
+  background:black!important;color:white!important;border-color:black;
+}
+[data-gallery-ink] .gallery-page :is(button,a):focus-visible {outline:3px double black;outline-offset:-3px}
+[data-gallery-ink] .gallery-bar nav button[aria-pressed=true] {border-bottom:4px solid black}
+[data-gallery-ink] .gallery-traits span {border:0;padding:0 6px 0 0;color:#222}
+[data-gallery-ink] .gallery-card-content h2 {font-weight:700}
+[data-gallery-ink] .gallery-card-cover {border-bottom:1px solid #999}
+[data-gallery-ink] .ink-cover {container-type:size;place-items:center;padding:10px 24px}
+[data-gallery-ink] .ink-cover>div {min-height:0;max-width:100%}
+[data-gallery-ink] .gallery-page .ink-cover .board-frame {padding:0;margin:0;width:100%}
+[data-gallery-ink] .ink-cover .board-surface {padding:0;outline:0}
+[data-gallery-ink] .gallery-page .match-content :is(p,.gallery-step-count,.session-meta,.session-move,.match-summary,.match-more,.gr-guide li) {color:#111;font-size:14px;line-height:1.6}
+[data-gallery-ink] .gallery-page .match-content :is(.button,.text-button) {font-size:13px}
+[data-gallery-ink] .gallery-page .match-content .session-move[aria-current] {color:white}
+[data-gallery-ink] .match-splitter::after {background:black}
+[data-gallery-ink] .match-splitter::before {background:#333}
+[data-gallery-ink] .gallery-page .gallery-player-top .gallery-turn {font-weight:700;color:black}
+[data-gallery-ink] :is(.box-dot,.rule-card-stamp) {border:2px solid black;width:15px;height:15px}
+[data-gallery-ink] .gallery-turn[data-side]::before {width:15px;height:15px;border:2px solid black}
+[data-gallery-ink] .gallery-turn[data-side=white]::before,[data-gallery-ink] :is(.box-dot,.rule-card-stamp).white {background:white}
+[data-gallery-ink] .gallery-turn[data-side=black]::before,[data-gallery-ink] :is(.box-dot,.rule-card-stamp).black {background:black}
+
+/* The grid is drawn in ink. Hex uses dashed and solid targets rather than two colours. */
+[data-gallery-ink] .board-frame,[data-gallery-ink] .board-frame .board-surface,[data-gallery-ink] .board-frame .board {
+  --board-line:black!important;--board-text:black!important;
+  --light:white!important;--dark:#ddd!important;--river-fill:white;--river-edge:black;
+}
+[data-gallery-ink] .board-frame .board-surface {background:white;border-radius:0}
+[data-gallery-ink] .board-surface::before {display:none}
+[data-gallery-ink] .board-surface .board {background:white;border-radius:0}
+[data-gallery-ink] .board-surface .board:not(.pattern-hex,.cut-board .board) {outline:2px solid black}
+[data-gallery-ink] .board-frame.mini .board:not(.pattern-hex) {outline-width:1px}
+[data-gallery-ink] :is(.rank-labels,.file-labels,.board .board-lines,.board .board-lines .starting-mark,.river-labels) {color:black!important;opacity:1;font-weight:600}
+[data-gallery-ink] .board-frame:not(.mini) .board-lines :is(path,line) {stroke-width:1.4}
+[data-gallery-ink] .board .hex-goal-edge {stroke:black}
+[data-gallery-ink] .board .hex-goal-edge:is([data-edge=top],[data-edge=bottom]) {stroke-dasharray:7 7;stroke-linecap:butt}
+[data-gallery-ink] .board-legend i {border-color:black}
+[data-gallery-ink] .board-legend i:is([data-terrain=hex-edge-top],[data-terrain=hex-edge-bottom]) {border:2px dashed black;background:white}
+[data-gallery-ink] .board-legend i:is([data-terrain=hex-edge-left],[data-terrain=hex-edge-right]) {background:black}
+[data-gallery-ink] .board .terrain-outline,[data-gallery-ink] .football-pitch-lines {stroke:black;opacity:1}
+[data-gallery-ink] .board .terrain-fill {fill:black;fill-opacity:.07}
+[data-gallery-ink] .board .terrain-texture {opacity:.55}
+[data-gallery-ink] .board .board-void {--void-color:#ddd!important}
+[data-gallery-ink] .board .board-mat {background:white}
+[data-gallery-ink] .board .cell.last-move::before {
+  inset:3%;background:none;border:2px dashed black;border-radius:9%;opacity:1;
+}
+[data-gallery-ink] .board .cell:is(.selected,.drag-target)::before {
+  position:absolute;content:'';inset:2%;background:none;border:3px solid black;opacity:1;
+}
+[data-gallery-ink] .board .cell .move-hint {
+  width:clamp(6px,17%,23px);height:auto;aspect-ratio:1;background:black;opacity:1;outline:2px solid white;
+}
+[data-gallery-ink] .board .cell .move-hint.capture {
+  width:94%;height:auto;border:3px dashed black;border-radius:50%;background:none;outline:0;
+}
+[data-gallery-ink] .board .cell.invalid-target::after {border:4px double black;background:none}
+[data-gallery-ink] .board .cell::after {transition:none}
+
+/* Preserve symbols while separating teams by solid and outlined silhouettes. */
+[data-gallery-ink] :is(.stone,.letter-piece,.xiangqi-piece) {
+  border:2px solid black!important;color:black!important;background:white!important;
+}
+[data-gallery-ink] :is(.stone,.letter-piece,.xiangqi-piece).black {background:black!important;color:white!important}
+[data-gallery-ink] .letter-piece::before {inset:5%;border:1px solid currentColor}
+[data-gallery-ink] .letter-piece::after {display:none}
+[data-gallery-ink] :is(.box-art,.mini) :is(.letter-piece,.stone) {border-width:1.3px!important}
+[data-gallery-ink] :is(.box-art,.mini) .letter-piece::before {display:none}
+[data-gallery-ink] .neutral.letter-piece {border-style:dashed!important}
+[data-gallery-ink] .stacked .stack-front {transform:none}
+[data-gallery-ink] .box-art>b {z-index:2;right:-5px;bottom:-4px}
+[data-gallery-ink] .custom-face>path {fill:white;stroke:black}
+[data-gallery-ink] .custom-face>g {fill:black}
+[data-gallery-ink] .custom-face[data-face=black]>path {fill:black}
+[data-gallery-ink] .custom-face[data-face=black]:has(path)>g {fill:white}
+[data-gallery-ink] .piece-status-marker,[data-gallery-ink] .box-art>b {background:white;color:black;border:1px solid black;font-weight:700}
+[data-gallery-ink] .piece-box.on-turn,[data-gallery-ink] .game-zone.active {outline:2px solid black;outline-offset:-2px}
+[data-gallery-ink] .box-stack[aria-pressed=true],[data-gallery-ink] .zone-item.selected {outline:3px solid black;outline-offset:-3px}
+[data-gallery-ink] .piece-box .box-stack {background:white}
+[data-gallery-ink] .piece-box .box-stack[aria-pressed=true] {background:#ddd}
+[data-gallery-ink] .game-zone:has([data-skill-type]) {
+  --skill-text:black;--skill-muted:black;--skill-metal:black;--skill-metal-soft:#222;--skill-line:black;
+  --skill-hover:white;--skill-card:white;--skill-type-color:black;
+}
+[data-gallery-ink] .game-zone :is(.rule-card-heading,.rule-card-heading strong,.rule-card-footer,.zone-item-description,.zone-item-symbol) {color:black}
+[data-gallery-ink] .rule-card-grid :is(.destination,.origin) {background:black}
+[data-gallery-ink] .rule-card-grid .origin {background:white;border:2px solid black}
+[data-gallery-ink] .game-zone .zone-item {transform:none!important}
+[data-gallery-ink] .game-zone[data-zone-kind=offer] .zone-item::before,
+[data-gallery-ink] .game-zone[data-zone-kind=offer] .zone-item::after {display:none}
+[data-gallery-ink] .game-zone .game-zone-heading span {color:black;opacity:1}
+[data-gallery-ink] .gallery-bar nav button {gap:5px}
+[data-gallery-ink] .gallery-catalog .gallery-bar nav {gap:clamp(8px,1.6vw,22px)}
+[data-gallery-ink] .gallery-card-link:hover .card-start {background:white;color:black}
+@media (min-width:720px) and (max-width:1220px) {
+  .studio[data-gallery-ink] .gallery-player-top .panel-toggle span {display:inline}
+}
+@media (min-width:720px) and (max-width:915px) {
+  .studio[data-gallery-ink] .gallery-player-top .gallery-play-toolbar button {font-size:0;gap:0}
+  .studio[data-gallery-ink] .gallery-player-top .gallery-play-toolbar button:not(:has(svg)),.studio[data-gallery-ink] .gallery-player-top .gallery-play-toolbar button.primary {font-size:13px}
+}
+
+/* Tablet touch targets are sized in CSS pixels so they also work on scaled e-readers. */
+@media(min-width:720px) and (min-height:640px) {
+  .studio[data-gallery-ink] :is(.theme-picker,.gallery-player-top button,.gallery-player-top .gallery-back,.match-tabs button,.gallery-catalog .gallery-bookmark,.gallery-pager button,.session-timeline button,.gallery-play-info .button) {
+    min-width:44px;min-height:44px;
+  }
+  [data-gallery-ink] .gallery-player .match-content .custom-rule-panel button.button {min-height:44px;font-size:14px}
+  [data-gallery-ink] .gallery-catalog .gallery-pager {flex-basis:50px}
+  [data-gallery-ink] .gallery-catalog :is(.gallery-filter,.gallery-search,.gallery-random,.gallery-more) {height:44px}
+  [data-gallery-ink] .gallery-window .gallery-card-content h2 {font-size:18px}
+  [data-gallery-ink] .gallery-window .gallery-card-content p,
+  [data-gallery-ink] .gallery-catalog :is(.gallery-search input,.gallery-bar button,.gallery-selectors select),
+  [data-gallery-ink] .gallery-player .match-tabs button {font-size:15px}
+  [data-gallery-ink] .gallery-page .gallery-turn {font-size:16px}
+  [data-gallery-ink] .board-frame :is(.rank-labels,.file-labels) {font-size:13px}
+  [data-gallery-ink] .gallery-play-board .board-legend {font-size:13px}
+  [data-gallery-ink] .gallery-player .match-content .gallery-step-count strong {font-weight:700}
+  [data-gallery-ink] .gallery-page .gallery-player .gallery-play-info {padding-inline:10px}
+  [data-gallery-ink] .gallery-player .match-content .session-send {gap:8px}
+  [data-gallery-ink] .gallery-player .match-content .session-send .button {font-size:14px}
+  [data-gallery-ink] .gallery-fit .piece-box header strong {font-size:14px}
+  [data-gallery-ink] .gallery-fit .hand-table[data-reserves] .piece-box header {gap:5px}
+  [data-gallery-ink] .gallery-fit .hand-table[data-reserves] .piece-box header strong {font-size:12px}
+  [data-gallery-ink] .gallery-fit .hand-table[data-reserves] .box-dot {width:12px;height:12px}
+  [data-gallery-ink] .gallery-fit .hand-table[data-reserves] .box-stack {min-height:44px}
+  [data-gallery-ink] .gallery-fit .hand-table.boxes-rows .box-art>b {min-width:19px;font-size:13px;line-height:18px}
+}
+
+@container table-slot (min-width:650px) and (max-aspect-ratio: 21/20) {
+  [data-gallery-ink] .gallery-fit .hand-table.boxes-rows[data-reserves] .piece-box {height:clamp(64px,7cqw,98px)}
+  [data-gallery-ink] .gallery-fit .hand-table[data-reserves] .box-items {gap:8px;justify-content:space-evenly}
+  [data-gallery-ink] .gallery-fit .hand-table[data-reserves] .box-stack {flex:1;max-width:98px}
+  [data-gallery-ink] .gallery-fit .hand-table[data-reserves] .box-art {width:clamp(42px,5cqw,72px)}
+}
+@media(min-width:1240px) and (min-height:900px) {
+  [data-gallery-ink] .gallery-page .gallery-player-top :is(button,.gallery-back),
+  [data-gallery-ink] .gallery-player .match-content :is(p,.session-move,.match-more,.button),
+  [data-gallery-ink] .gallery-catalog :is(.gallery-bar button,.gallery-filter,.gallery-search input,.card-start),
+  [data-gallery-ink] .gallery-window .gallery-card .gallery-card-content p {font-size:17px}
+  [data-gallery-ink] .gallery-window .gallery-card-content h2 {font-size:21px}
+  [data-gallery-ink] .gallery-page .gallery-turn {font-size:19px}
+  [data-gallery-ink] .gallery-catalog .gallery-card-meta {font-size:15px}
+  [data-gallery-ink] .gallery-window .card-start {height:34px}
+  [data-gallery-ink] .gallery-player-top h1 {font-size:21px}
+  [data-gallery-ink] .gallery-player-top svg {width:20px;height:20px}
+}
