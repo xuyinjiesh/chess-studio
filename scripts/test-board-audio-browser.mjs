@@ -68,8 +68,11 @@ try {
   await page.reload(); await expect(button('棋子音效')).toHaveAttribute('aria-pressed', 'false');
   await button('棋子音效').focus(); await page.keyboard.press('Enter');
   await loaded();
-  await button('开始试玩').click(); await cell(6, 1).focus(); await page.keyboard.press('Enter');
-  await cell(4, 1).focus(); await page.keyboard.press('Enter'); await sounds([0.16, 0.22]);
+  await button('开始试玩').click();
+  await page.locator('[role=grid]:not([inert])').waitFor();
+  await cell(6, 1).press('Enter');
+  await page.locator('[role=grid]:not([inert])').waitFor();
+  await cell(4, 1).press('Enter'); await sounds([0.16, 0.22]);
   console.log('PASS lazy activation, click, invalid move, capture, drag, undo/reset, mute persistence and keyboard');
 
   await clear(); await button('人机对弈').click(); await page.getByLabel('电脑难度').selectOption('easy');
@@ -83,7 +86,7 @@ try {
   await clear(); await button('撤销').click(); await silent();
   console.log('PASS computer reply and editor placement');
 
-  await page.goto(url + '#/gallery/wrestle-chess/v1'); await button('开始试玩').click();
+  await page.goto(url + '#/gallery/wrestle-chess/v1');
   await loaded();
   await expect(page.getByLabel('棋盘与手牌区')).toBeVisible(); await clear();
   await button('选择棋子：红方车').click(); await cell(1, 1).click(); await silent();
@@ -106,7 +109,7 @@ try {
   console.log('PASS async custom moves, gallery/editor preference sharing and mobile/focus controls');
 
   // Delayed assets must neither delay chess nor replay old moves once decoded.
-  const delayed = await browser.newPage();
+  const delayed = await browser.newPage({ serviceWorkers: 'block' });
   delayed.on('pageerror', error => errors.push(error.message));
   await delayed.addInitScript(observeAudio);
   const requests = [];
@@ -125,7 +128,7 @@ try {
   assert.equal(await delayed.evaluate(() => window.audioEvents.length), 2);
   await delayed.close();
 
-  const failed = await browser.newPage();
+  const failed = await browser.newPage({ serviceWorkers: 'block' });
   failed.on('pageerror', error => errors.push(error.message));
   await failed.addInitScript(observeAudio);
   await failed.route('**/*.wav', route => route.fulfill({ status: 503, body: '' }));

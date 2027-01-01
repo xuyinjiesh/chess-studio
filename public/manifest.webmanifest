@@ -1,0 +1,16 @@
+{
+  "name": "棋局工坊",
+  "short_name": "棋局工坊",
+  "lang": "zh-CN",
+  "description": "浏览作品广场，离线开局、续局或与电脑对弈。",
+  "start_url": "./#/gallery",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "icons/knight-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/knight-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/knight-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

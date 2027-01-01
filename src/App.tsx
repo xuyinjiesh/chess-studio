@@ -1,3 +1,4 @@
+import { AppInstall } from './AppInstall';
 import { GalleryDisplay, useGalleryInk } from './gallery-display';
 import {freeStep,saveFree,startFree,type FreePosition,type FreeAction} from './free-play';
 import {useFreeTable} from './DesignDesk';
@@ -80,11 +81,14 @@ export default function App(){
   const botAbort=useRef<AbortController|null>(null);
   const [tool,setTool]=useState('select'),[selected,setSelected]=useState<Cell|undefined>(()=>entryPiece(project)),[flipped,setFlipped]=useState(false),[editorZoom,setEditorZoom]=useState(100);
   const [matchZoom,setMatchZoom]=useState(100);
-  const { theme, mode: themeMode, setMode: setThemeMode } = useTheme();
+  const galleryMatch=!!online?.returnHash&&!inGallery;
+  const [ink,setInk]=useGalleryInk();
+  const galleryTheme=inGallery||galleryMatch;
+  const inkActive=galleryTheme&&ink;
+  const { theme, mode: themeMode, setMode: setThemeMode } = useTheme(inkActive);
   const [focused,setFocused]=useState(false),[invalid,setInvalid]=useState<{cell:Cell;sequence:number}>();
   const customPlay=useCustomPlay(project,state,playing&&!inGallery&&!free);
   const boardFit=useBoardFit(project.board.rows,project.board.cols,project.board.coordinates,!inGallery,hasPieceBoxes(project)||!!free?.hands.white||!!free?.hands.black||playing&&!!customPlay.view.zones?.length,project.board.pattern,project.board.hexLayout,match);
-  const galleryMatch=!!online?.returnHash&&!inGallery;
   useTableFit(boardFit.ref,galleryMatch);
   const [zoom,setZoom]=galleryMatch ? [matchZoom,setMatchZoom] as const : [editorZoom,setEditorZoom] as const;
   const maxZoom=galleryMatch?100:140;
@@ -576,9 +580,6 @@ export default function App(){
     if(tool!=='select'&&chosen?.type===brush.type&&chosen.side===brush.side)setTool('select');
   }
   const propertyLabel=categories.find(c=>c.id===tab)!.name;
-  const [ink,setInk]=useGalleryInk();
-  const galleryTheme=inGallery||galleryMatch;
-  const inkActive=galleryTheme&&ink;
   const themePicker=<div className="icon-button theme-picker">
           {inkActive?<BookOpen size={17} aria-hidden="true"/>:themeMode==='system'?<Monitor size={17} aria-hidden="true"/>:themeMode==='dark'?<Moon size={17} aria-hidden="true"/>:<Sun size={17} aria-hidden="true"/>}
           <ChevronDown size={12} aria-hidden="true"/>
@@ -620,7 +621,7 @@ export default function App(){
           </span></>}
         </div>}
       <div className="header-end">
-
+        {inGallery&&import.meta.env.PROD&&<AppInstall/>}
         {!inGallery&&<button className="gallery-link" aria-label="作品广场" onClick={()=>{location.hash=galleryHash();}}><LayoutGrid size={16}/><span>作品广场</span></button>}
         {themePicker}
       </div>

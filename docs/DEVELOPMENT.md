@@ -4,7 +4,7 @@
 
 ## 技术栈与构建
 
-前端使用 React 19、TypeScript 和 Vite，国际象棋规则基于 chess.js，WebRTC 联机基于 PeerJS。棋盘使用 SVG 网格，棋子使用 CSS 和系统字体符号，无图片服务依赖。Google Fonts 无法加载时使用系统字体。
+前端使用 React 19、TypeScript 和 Vite，国际象棋规则基于 chess.js，WebRTC 联机基于 PeerJS。棋盘使用 SVG 网格，棋子使用 CSS 和系统字体符号，无图片服务依赖。界面使用本机字体，无需访问外部字体服务。
 
 ```sh
 npm ci
@@ -15,6 +15,24 @@ npm run preview
 ```
 
 GitHub Pages 部署由 `.github/workflows/pages.yml` 完成。工作流按仓库名称传入 Vite 的 `--base` 参数，例如 `/chess-studio/`；其他平台默认构建使用根路径。Pages 需要在仓库设置中选择 **GitHub Actions** 作为 Source。静态托管只发布 `dist/`，不包含可选的 WebSocket 中继。
+
+## 安装、离线与更新
+
+生产构建在 HTTPS 或本机回环地址注册 Service Worker，开发服务器不注册。局域网内用普通 HTTP 访问电脑 IP 时，设备可能无法安装和缓存。测试 Android 设备可使用 GitHub Pages 的 HTTPS 地址。
+
+- `public/manifest.webmanifest` 中的启动地址 `./#/gallery` 和作用域 `./` 相对清单解析。Vite 根据 `--base` 设置清单与脚本路径，网站根路径和仓库子路径都能部署。
+- `scripts/pwa.mjs` 在构建结束时生成 `sw.js`。预缓存列表包含入口、图标、Vite 产物（包括人机 Worker 和音效）、广场清单及清单列出的每个版本的项目和封面。发布时应一起部署完整构建，新作品也需要重新构建。外部请求、联机通信和 AI 请求不写入缓存。
+- 应用启动、网络恢复和回到前台时检查更新，前台长期开启时每小时检查。新缓存按站点路径和内容版本隔离。任一文件下载或完整性校验失败时沿用旧版，后续联网时重试。所有旧窗口关闭后新版自动激活，只清理本路径的旧资源缓存。
+- 离线文件保存在浏览器的 Cache Storage 中。存储空间紧张时浏览器可能清理站点数据，重要作品建议另行导出。
+
+构建并运行安装、离线与跨版本测试（需要 Playwright Chromium 或 Microsoft Edge）：
+
+```sh
+npm run build -- --base=/chess-studio/
+npm run test:pwa
+```
+
+测试在临时浏览器配置和本机端口中运行，模拟断网和新旧发布切换。使用 `page.route` 模拟静态资源的浏览器测试需指定 `serviceWorkers: 'block'`，以免请求先被离线缓存处理。
 
 ## 数据兼容与交互
 

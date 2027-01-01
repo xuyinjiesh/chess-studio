@@ -1,7 +1,7 @@
 import { galleryAsset, validateCatalog, type GalleryEntry } from './gallery-format';
 import { validateProject } from './model';
 
-export const GALLERY_BASE = (import.meta as ImportMeta & { env: { BASE_URL: string } }).env.BASE_URL;
+export const GALLERY_BASE = import.meta.env.BASE_URL;
 async function readJson(url: string, signal: AbortSignal, maxBytes: number): Promise<unknown> {
   const response = await fetch(url, { signal, cache: 'no-cache' });
   if (!response.ok) throw new Error(response.status === 404 ? '作品文件尚未发布，或该版本已被移除。' : `作品加载失败（${response.status}），请稍后重试。`);

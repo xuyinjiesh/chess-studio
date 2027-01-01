@@ -14,7 +14,7 @@ function initialThemeMode(): ThemeMode {
   return 'system';
 }
 
-export function useTheme() {
+export function useTheme(ink = false) {
   const [mode, setMode] = useState(initialThemeMode);
   const [media] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)'));
   const [systemDark, setSystemDark] = useState(() => media?.matches ?? false);
@@ -29,9 +29,9 @@ export function useTheme() {
   }, [media]);
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#151a19' : '#f6f5f1');
-  }, [theme]);
+    document.documentElement.dataset.theme = ink ? 'light' : theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', ink ? '#ffffff' : theme === 'dark' ? '#151a19' : '#f6f5f1');
+  }, [theme, ink]);
 
   useEffect(() => {
     try { localStorage.setItem(THEME_KEY, mode); } catch { /* theme remains usable without storage */ }

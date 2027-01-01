@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const url=process.env.GALLERY_TEST_URL || 'http://127.0.0.1:4173/';
 const browser=await chromium.launch({headless:true,...(!existsSync(chromium.executablePath())?{channel:'msedge'}:{})});
-const page=await browser.newPage({viewport:{width:1440,height:1100}});
+const page=await browser.newPage({serviceWorkers:'block',viewport:{width:1440,height:1100}});
 page.setDefaultTimeout(12000);
 const errors=[];page.on('pageerror',error=>errors.push(error.message));
 const projects=Object.fromEntries(['football','wrestle-chess'].map(id=>[id,JSON.parse(readFileSync(`public/gallery/${id}/v1/project.json`,'utf8'))]));

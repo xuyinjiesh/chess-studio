@@ -1,0 +1,25 @@
+.studio .app-install,.app-install-body strong {
+  display:flex;align-items:center;gap:7px;color:var(--s-accent);
+}
+.studio .app-install {
+  min-height:40px;justify-content:center;padding:0 10px;white-space:nowrap;
+  font:inherit;font-size:13px;border:0;background:none;border-radius:7px;color:var(--s-muted);
+}
+.studio .app-install:hover {background:var(--s-soft);color:var(--s-accent)}
+.app-install-body section {margin-top:16px;font-size:14px;line-height:1.7}
+.app-install-body p {margin-top:6px;color:var(--s-ink)}
+.app-install-brand {display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.app-install-brand strong {font-size:17px;color:var(--s-ink)}
+.app-install-brand p {margin:0;color:var(--s-muted)}
+.app-install-status {background:var(--s-soft);padding:15px 16px;border-radius:10px}
+.app-install-status p+p {font-size:.95em;color:var(--s-muted)}
+.app-install-body .button {min-height:44px;width:100%;font-size:inherit}
+.app-install-status .button {margin-top:10px}
+[data-gallery-ink] .app-install-status {border:1px solid;border-radius:5px}
+[data-gallery-ink] .modal-backdrop:has(.app-install-body) {backdrop-filter:none}
+[data-gallery-ink] .app-install {min-height:44px;min-width:44px;color:black}
+[data-gallery-ink] .app-install-body section {font-size:16px}
+@media(max-width:540px) {
+  .studio .app-install {min-width:40px;padding:0}
+  .studio .app-install span {display:none}
+}

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 const server=await preview({preview:{host:'127.0.0.1',port:5319}});
 const browser=await chromium.launch({headless:true,...(!existsSync(chromium.executablePath())?{channel:'msedge'}:{})});
-const page=await browser.newPage({viewport:{width:1366,height:850}});
+const page=await browser.newPage({serviceWorkers:'block',viewport:{width:1366,height:850}});
 page.setDefaultTimeout(6000);
 page.setDefaultNavigationTimeout(15000);
 const errors=[];

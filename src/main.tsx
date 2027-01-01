@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { startPwa } from './pwa';
 import './styles.css';
 import './interaction.css';
 import './custom-cards.css';
@@ -11,4 +12,5 @@ import './game-zones.css';
 import './workspace.css';
 import './studio.css';
 import './piece-box.css';
+if (import.meta.env.PROD) startPwa();
 createRoot(document.getElementById('root')!).render(<App/>);

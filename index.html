@@ -6,16 +6,24 @@
     <meta name="theme-color" content="#f6f5f1" />
     <script>
       (() => {
-        let saved;
-        try { saved = localStorage.getItem('qijing-theme-v1'); } catch {}
+        if (!location.hash && !location.search && window.matchMedia?.('(display-mode: standalone)').matches) {
+          history.replaceState(history.state, '', '#/gallery');
+        }
+        let saved, ink;
+        try {
+          saved = localStorage.getItem('qijing-theme-v1');
+          ink = location.hash.startsWith('#/gallery') && localStorage.getItem('chess-studio:gallery-ink') === '1';
+        } catch {}
         const theme = saved === 'light' || saved === 'dark'
           ? saved : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = theme;
-        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151a19' : '#f6f5f1';
+        document.documentElement.dataset.theme = ink ? 'light' : theme;
+        document.querySelector('meta[name="theme-color"]').content = ink ? '#ffffff' : theme === 'dark' ? '#151a19' : '#f6f5f1';
       })();
     </script>
     <meta name="description" content="Chess Studio · 棋局工坊：让每一个棋局灵感成为可以游玩的作品。自由设计棋盘、棋子和规则，与 AI 一起创造，并邀请朋友联机。" />
     <title>Chess Studio · 棋局工坊 · 通用棋类编辑器</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/knight-192.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>

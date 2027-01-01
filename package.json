@@ -8,6 +8,7 @@
     "build": "npm run gallery:check && tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run && npm run test:gallery-publish",
+    "test:pwa": "node scripts/test-pwa-browser.mjs",
     "test:gallery-publish": "node --experimental-strip-types --test scripts/test-gallery-publish.mjs",
     "server": "node server/relay.mjs",
     "gallery:add": "node --experimental-strip-types scripts/gallery.mjs add",

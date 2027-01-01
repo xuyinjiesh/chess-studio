@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { offlineGallery } from './scripts/pwa.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), offlineGallery()],
   server: { port: 5173 },
   build: {
     rollupOptions: {

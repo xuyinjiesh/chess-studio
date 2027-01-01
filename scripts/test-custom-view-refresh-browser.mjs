@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const url=process.env.GALLERY_TEST_URL || 'http://127.0.0.1:4173/';
 const browser=await chromium.launch({headless:true,...(!existsSync(chromium.executablePath())?{channel:'msedge'}:{})});
-const page=await browser.newPage({viewport:{width:1440,height:1000}});
+const page=await browser.newPage({serviceWorkers:'block',viewport:{width:1440,height:1000}});
 const errors=[];page.on('pageerror',error=>errors.push(error.message));
 let navigations=0;page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++;});
 const cell=(row,col)=>page.locator(`[role="grid"] [data-row="${row}"][data-col="${col}"]`);
