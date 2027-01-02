@@ -1,6 +1,7 @@
 import { ChevronRight, Crown, GitBranch, Scale } from 'lucide-react';
 import type { Project } from './model';
-import type { MatchRules, Pursuit, Forbidden, Line, Score } from './visual-schema';
+import {actions,measures,operators,describeLimit} from './action-limits';
+import type { ActionLimit, MatchRules, Pursuit, Forbidden, Line, Score } from './visual-schema';
 import { asVisual, placementRule, placementMatch, areaName, visualSetupIssue } from './visual';
 import { TEMPLATES } from './templates';
 import './visual-rules.css';
@@ -65,6 +66,41 @@ function Scoring({project,score,patch,pass}:{project:Project;score?:Score;patch:
   </>;
 }
 
+function Limits({project,limits=[],save}:{project:Project;limits?:ActionLimit[];save:(v:ActionLimit[])=>void}){
+  const options=(labels:Record<string,string>)=>Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>);
+  const types=project.pieceTypes.map(t=><option key={t.id} value={t.id}>{t.name}</option>);
+  const areas=project.regions.map(r=><option key={r.id} value={r.id}>{r.name}</option>);
+  return <details className="vr-limits">
+    <summary>行动限制<small>{limits.length?limits.length+' 条':'手数、数量与区域'}</small><ChevronRight size={14}/></summary>
+    {limits.map((l,i)=>{
+      const set=(patch:Partial<ActionLimit>)=>save(limits.map((v,j)=>i===j?{...v,...patch}:v));
+      return <details key={i}>
+        <summary>{describeLimit(project,l)}<ChevronRight size={14}/></summary>
+        <div className="vr-limit-row">
+          <select aria-label="统计条件" value={l.measure} onChange={e=>set({measure:e.target.value as ActionLimit['measure'],countType:undefined,countRegion:undefined})}>{options(measures)}</select>
+          <select aria-label="比较关系" value={l.op} onChange={e=>set({op:e.target.value as ActionLimit['op']})}>{options(operators)}</select>
+          <input type="number" aria-label="限制数值" min={0} max={9999} value={l.value} onChange={e=>set({value:Math.max(0,Math.min(9999,Math.trunc(+e.target.value)))})}/>
+        </div>
+        {l.measure!=='ply'&&<div className="vr-limit-row">统计
+          <select aria-label="统计棋种" value={l.countType||''} onChange={e=>set({countType:e.target.value||undefined})}><option value="">全部棋种</option>{types}</select>
+          <select aria-label="统计区域" value={l.countRegion||''} onChange={e=>set({countRegion:e.target.value||undefined})}><option value="">全盘</option>{areas}</select>
+        </div>}
+        <label>禁止<select aria-label="禁止行动" value={l.action} onChange={e=>set({action:e.target.value as ActionLimit['action']})}>{options(actions)}</select></label>
+        <div className="vr-limit-row">针对
+          <select aria-label="限制棋种" value={l.type||''} onChange={e=>set({type:e.target.value||undefined})}><option value="">全部棋种</option>{types}</select>
+          <select aria-label="限制落点" value={l.region||''} onChange={e=>set({region:e.target.value||undefined})}><option value="">全部落点</option>{areas}</select>
+        </div>
+        <button className="pi-link" onClick={()=>save(limits.filter((_,j)=>j!==i))}>删除限制</button>
+      </details>;
+    })}
+    <div className="vr-limit-row">
+      <button className="pi-link" disabled={limits.length>=32} onClick={()=>save([...limits,{measure:'own',op:'gte',value:3,action:'place'}])}>＋ 数量上限</button>
+      <button className="pi-link" disabled={limits.length>=32} onClick={()=>save([...limits,{measure:'ply',op:'lt',value:1,action:'place',region:project.regions[0]?.id}])}>＋ 开局限制</button>
+    </div>
+    <p>每方行动一次算一手。按行动前的局面判断，任一限制满足即禁止。可在「区域与手牌」中绘制区域。</p>
+  </details>;
+}
+
 export function MatchEditor({project,update,editPiece}:{project:Project;update:(project:Project)=>void;editPiece:(id:string)=>void}) {
   const spec=project.rules.visual!;
   const m=spec.match||{};
@@ -119,6 +155,7 @@ export function MatchEditor({project,update,editPiece}:{project:Project;update:(
   </select></label>;
   const summary=[m.repeat&&m.repeat+' 次重复',m.quiet&&m.quiet+' 回合',m.royal&&m.material&&'子力'].filter(Boolean).join(' · ');
   return <div className="vr-match">
+    <Limits project={project} limits={m.limits} save={limits=>patch({limits:limits.length?limits:undefined})}/>
     <section>
       <h3><Crown size={15}/>胜负判定</h3>
       <LineSettings line={m.line} save={line=>patch({line})}/>
@@ -132,8 +169,9 @@ export function MatchEditor({project,update,editPiece}:{project:Project;update:(
         patch({stuck,score:stuck==='score'?m.score||{order:'more',types:[],regions:[]}:stuck==='pass'?m.score:undefined});
       }}>
         <option value="draw">和棋</option><option value="lose">当前方负</option><option value="win">当前方胜</option>
-        <option value="pass">自动跳过</option><option value="score">立即计分</option>
+        <option value="pass">自动跳过</option><option value="score">立即计分</option><option value="manual">不自动判定</option>
       </select></label>
+      {m.stuck==='manual'&&<p>无路可走时保留局面，不判和、不跳过。可悔棋或重新开始。</p>}
       {(m.stuck==='pass'||m.stuck==='score')&&<Scoring project={project} score={m.score} pass={m.stuck==='pass'} patch={patch}/>}
       {(!placing||m.royal||m.setup)&&<label><input type="checkbox" checked={!!m.setup} onChange={e=>patch({setup:e.target.checked})}/>检查初始布局</label>}
       {m.setup&&<p role="status" className={issue?'vr-error':''}>{issue||'布局通过检查'}</p>}

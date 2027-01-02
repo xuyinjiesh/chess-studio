@@ -53,6 +53,28 @@ export default function visualGame(project, state, boardTopology) {
     const inside=regions.find(r=>r.id===area.region)?.cells.some(p=>p.row===y&&p.col===c.col);
     return area.kind==='inside'?inside:!inside;
   }
+  // Each game instance represents one position. Cache counts across all candidate cells.
+  const activeLimits=new Map();
+  function limitsFor(side) {
+    if (!activeLimits.has(side)) activeLimits.set(side,match.limits.filter(l=>{
+      const n=l.measure==='ply' ? data.ply??state.history.length : pieces.filter(p=>
+        (l.measure==='all'||!neutral.has(p.type)&&p.side===(l.measure==='own'?side:other(side))) &&
+        (!l.countType||p.type===l.countType) &&
+        (!l.countRegion||inArea({kind:'inside',region:l.countRegion},side,p))).length;
+      return l.op==='lt'?n<l.value:l.op==='eq'?n===l.value:n>=l.value;
+    }));
+    return activeLimits.get(side);
+  }
+  function restriction(side,action,type,to) {
+    const l=limitsFor(side).find(l=>(l.action==='any'||l.action===action)&&(!l.type||type===l.type)&&
+      (!l.region||inArea({kind:'inside',region:l.region},side,to)));
+    if (!l) return;
+    const reason=l.measure==='ply'&&l.op==='lt'?'前 '+l.value+' 手':
+      l.measure==='own'&&l.op==='gte'?'己方数量已达 '+l.value:'当前局面';
+    return reason+(l.region?'在「'+regions.find(r=>r.id===l.region).name+'」':'')+
+      '禁止'+({place:'落子',capture:'吃子',move:'移动'})[action];
+  }
+
   function zoneFor(rule) {
     return rule.zone || (rule.mode==='same' && rule.move.homeHalf ? {kind:'home'} : undefined);
   }
@@ -101,8 +123,8 @@ export default function visualGame(project, state, boardTopology) {
     if (!pieces.some(protectedPiece)) return false;
     for (const p of pieces) {
       if (p.side===side || neutral.has(p.type)) continue;
-      for (const {victim} of targets(p,undefined,undefined,'attack').values())
-        if (victim && protectedPiece(victim)) return true;
+      for (const {victim,hits} of targets(p,undefined,undefined,'attack').values())
+        if (hits?.some(protectedPiece) || victim && protectedPiece(victim)) return true;
     }
     return false;
   }
@@ -225,6 +247,8 @@ export default function visualGame(project, state, boardTopology) {
         case 'friend': return friendly(p);
         case 'enemy': return enemy(piece,p);
         case 'type': return p?.type === test.type;
+        case 'notEnemy': return !enemy(piece,p);
+        case 'notFriend': return !friendly(p);
         case 'notType': return p?.type !== test.type;
       }
       return false;
@@ -239,7 +263,7 @@ export default function visualGame(project, state, boardTopology) {
         const to = destination(condition.to);
         if (playable(to)) conditions.set(key(to),condition);
       }
-      function add(to, victim) {
+      function add(to, victim, hits) {
         const id = key(to);
         if (id === key(piece) || skipped?.has(id)) return;
         if (threat && victim?.type!==threat.type) return;
@@ -264,14 +288,14 @@ export default function visualGame(project, state, boardTopology) {
               const name = c.type && pieceTypes.find(t=>t.id===c.type)?.name;
               return square(pos) + ' ' + ({
                 empty:'须为空',occupied:'须有棋子',friend:'须有己方棋子',enemy:'须有敌方棋子',
-                type:'须有'+name,notType:'不能有'+name
+                notEnemy:'不能有敌子',notFriend:'不能有己子',type:'须有'+name,notType:'不能有'+name
               })[c.kind];
             });
             blocked.set(id,failed.join(group.any?' 或 ':'，'));
           }
           return;
         }
-        if (victim || !found.has(id)) found.set(id,{to,victim});
+        if (victim || !found.has(id)) found.set(id,{to,victim,hits});
       }
       if (jumpCapture) {
         for (const d of range.dirs) {
@@ -282,8 +306,28 @@ export default function visualGame(project, state, boardTopology) {
         }
         return;
       }
+      const pierce=capture&&!threat&&rule.mode==='pierce';
+      const options=rule.pierce;
       function inspect(to,occupant) {
-        if (capture ? enemy(piece,occupant) : !occupant) add(to,occupant);
+        if (!pierce) {
+          if (capture ? enemy(piece,occupant) : !occupant) add(to,occupant);
+          return;
+        }
+        if (occupant ? !enemy(piece,occupant)||options?.end===false : options?.empty===false) return;
+        const hits=[];
+        for (const c of between(origin,to)) {
+          if (!playable(c)) return;
+          const p=occupied.get(key(c));
+          if (!p) continue;
+          if (enemy(piece,p)) {
+            if (options?.path!==false) hits.push(p);
+          } else if (!friendly(p)||options?.friend===false) {
+            blocked?.set(key(to),square(c)+' 有棋子阻挡');
+            return;
+          }
+        }
+        if (occupant) hits.push(occupant);
+        if (hits.length) add(to,occupant||hits[0],hits);
       }
       const path = range.path;
       function accepts(screens) {
@@ -363,6 +407,10 @@ export default function visualGame(project, state, boardTopology) {
     }
     if (pass==='attack'||pass==='threat') {
       for (const t of rule.threats||[]) trace(t.range,true,t);
+    }
+    if (match.limits?.length && pass!=='threat') for(const [id,t] of found){
+      const reason=restriction(piece.side,t.victim?'capture':'move',piece.type,t.to);
+      if (reason) { found.delete(id); blocked?.set(id,reason); }
     }
     if (pass==='legal' && (protect||threats)) {
       for (const [id,target] of found) {
@@ -447,6 +495,10 @@ export default function visualGame(project, state, boardTopology) {
   // Identical gate for the legal move list, hover preview and submissions.
   function placement(to,type) {
     if (!empty(to)) return {error:'请选择空格。'};
+    if (match.limits?.length) {
+      const error=restriction(turn,'place',type,to);
+      if (error) return {error,forbidden:true};
+    }
     const rule=rules[type], drop=rule.drop, b=drop?.bracket;
     if (drop?.excludeRanks && rank(to)<drop.excludeRanks) return {error:'对方底线起 '+drop.excludeRanks+' 行禁止落子。'};
     if (drop?.uniqueFile && pieces.some(p=>p.side===turn&&p.type===type&&p.col===to.col))
@@ -529,13 +581,18 @@ export default function visualGame(project, state, boardTopology) {
       const label = project.ui.sideLabels?.[side] || (side === 'black' ? '黑方' : '白方');
       return items.length ? [{id:'hand-'+side,label:label+'手牌',owner:side,items}] : [];
     });
+    const cap=match.limits?.find(l=>l.measure==='own'&&l.action==='place'&&l.op==='gte'&&!l.countType&&!l.countRegion&&!l.region&&!l.type);
+    const total=cap&&pieces.filter(p=>p.side===turn&&!neutral.has(p.type)).length;
     const message = [
+      !state.winner&&cap&&('已上场 '+total+'/'+cap.value+' 子。'),
+      ...(!state.winner&&match.limits?.length?limitsFor(turn).filter(l=>l.action==='place'&&l.region&&l.measure==='ply'&&l.op==='lt').map(l=>
+        '前 '+l.value+' 手「'+regions.find(r=>r.id===l.region).name+'」禁止'+(l.type?nameOf(l.type):'')+'落子。'):[]),
       data.reason || (data.check && !state.winner ? (protect?'将军 · 请先解除威胁':'核心棋子受到攻击') : ''),
       !state.winner && data.warning,
       !state.winner && data.passed,
       match.score && scoreText(lines().scores()),
       data.extra ? '额外行动' : '',
-      !auto && zones.some(z => z.owner === turn) ? '从棋盒拖到空格，或点选棋子再落子。' : '',
+      !state.winner && !auto && zones.some(z => z.owner === turn) ? cap&&total>=cap.value?'已达上限，请移动场上棋子。': '从棋盒拖到空格，或点选棋子再落子。' : '',
       pieces.some(canRecall) ? '将己方棋子拖回棋盒会消耗一步。' : ''
     ].filter(Boolean).join(' ');
     return {zones,choices,interaction:auto?'place':'move',message};
@@ -646,6 +703,8 @@ export default function visualGame(project, state, boardTopology) {
       if (mask) rights.push([key(p),mask]);
     }
     const reserve = ['white','black'].flatMap(side=>pieceTypes.map(t=>count(side,t.id)));
+    const phase=match.limits?.filter(l=>l.measure==='ply');
+    if (phase?.length) rights.push(['ply',Math.min(data.ply??state.history.length,1+Math.max(...phase.map(l=>l.value)))]);
     return cells.map(n=>String.fromCharCode(n+65)).join('')+
       JSON.stringify([turn,rights.sort(),data.double.slice().sort(),last,
         reserve.some(Boolean)?reserve:null,+data.extra,+data.bonus.white,+data.bonus.black]);
@@ -846,6 +905,8 @@ export default function visualGame(project, state, boardTopology) {
         winner=!match.score||white===black?'draw':(white>black)===(match.score.order==='more')?'white':'black';
         data.reason=(match.stuck==='pass'?'双方均无合法行动':'无合法行动')+
           (winner==='draw'?'，和棋':match.score.order==='more'?'，高分获胜':'，低分获胜');
+      } else if (match.stuck==='manual') {
+        data.warning='无合法行动，可悔棋或重新开始。';
       } else {
         winner=match.stuck==='lose'?other(next):match.stuck==='win'?next:'draw';
         if (match.royal||match.stuck) data.reason=winner==='draw'?'无合法行动，和棋':
@@ -923,7 +984,7 @@ export default function visualGame(project, state, boardTopology) {
         return invalid(blocked.get(key(move.to)) || '这一步不符合棋子的移动或吃子规则。');
       }
       victim = target.victim;
-      if (protect && victim?.type===match.royal) return invalid('不能直接吃掉核心棋子。');
+      if (protect && (victim?.type===match.royal || target.hits?.some(p=>p.type===match.royal))) return invalid('不能直接吃掉核心棋子。');
     } else {
       if (move.action===undefined) move={...move,action:singlePlacement()};
       drop = pieceTypes.find((_,i) => action(turn,i) === move.action);
@@ -935,7 +996,9 @@ export default function visualGame(project, state, boardTopology) {
     const options=move.action==='recall'?[]:choices(move,type,target);
     if (options.length ? !options.includes(move.visualPromotion) : move.visualPromotion!==undefined)
       return invalid('请选择有效的升变目标。');
+    const victims=target?.hits || (victim?[victim]:[]);
     const triggers = moveTriggers(move,type,victim,target?.special);
+    if (match.limits?.some(l=>l.measure==='ply')) data.ply=(data.ply??state.history.length)+1;
     if (move.action==='recall') {
       remove(mover);
       store(mover);
@@ -956,7 +1019,7 @@ export default function visualGame(project, state, boardTopology) {
         }
       }
     } else {
-      if (victim) remove(victim);
+      for(const p of victims) remove(p);
       if (triggers.includes('move')) {
         forget(mover);
         Object.assign(mover,cell(move.to));
@@ -968,9 +1031,13 @@ export default function visualGame(project, state, boardTopology) {
     }
     if (rememberLast) data.last=triggers.includes('move')?[key(move.from),key(move.to)]:undefined;
     if (move.action !== 'recall') fire(mover,triggers,move.from,move.visualPromotion);
-    const returned = victim && fire(victim,['death']);
-    const captured = victim && !returned && captureToHand && hasHand(turn);
-    if (captured) store({...victim,type:rules[victim.type].capturedAs||victim.type,side:turn});
+    const gains=[];
+    for(const p of victims) {
+      if (fire(p,['death']) || !captureToHand || !hasHand(turn)) continue;
+      const type=rules[p.type].capturedAs||p.type;
+      store({...p,type,side:turn});
+      gains.push(type);
+    }
     if (protect||threats) {
       const reason=position(turn).danger(turn);
       if (reason) return invalid(reason);
@@ -995,7 +1062,7 @@ export default function visualGame(project, state, boardTopology) {
     let next = extra ? turn : other(turn);
     if (!extra && !winner) begin(next);
     const alive = side => pieces.some(p => p.side === side && !neutral.has(p.type)) || pieceTypes.some(t => available(side,t.id));
-    if (!winner && !match.score && match.stuck!=='pass' && !match.line) {
+    if (!winner && !match.score && match.stuck!=='pass' && match.stuck!=='manual' && !match.line) {
       const white = alive('white'), black = alive('black');
       if (!white || !black) winner = white ? 'white' : black ? 'black' : 'draw';
     }
@@ -1011,12 +1078,12 @@ export default function visualGame(project, state, boardTopology) {
     const coord = c => String.fromCharCode(97+c.col) + (board.rows-c.row);
     const text = move.action === 'recall' ? name + ' ' + coord(move.to) + ' 收回棋盒'
       : name + ' ' + (move.from ? coord(move.from) + (victim ? ' × ' : ' → ') : '放置 ') + coord(move.to);
-    const gain = captured ? ' · ' + pieceTypes.find(t=>t.id===(rules[victim.type].capturedAs||victim.type)).name + '转入己方棋盒' : '';
+    const gain = gains.length ? ' · ' + gains.map(id=>pieceTypes.find(t=>t.id===id).name).join('、') + '转入己方棋盒' : '';
     const promoted = mover.type!==type ? ' 升变为' + pieceTypes.find(t=>t.id===mover.type).name : options.length?' 不升变':'';
     const special = target?.special ? ' · '+target.special.name : '';
     const impact=placed?.hits.length?' · '+({flip:'翻转',remove:'移除',hand:'收取',convert:'转换'}[rules[type].drop.bracket.effect])+placed.hits.length+' 枚':'';
     const status = data.reason || data.passed || data.warning || (data.check && !winner?'将军':'');
-    return result(next,text+special+promoted+gain+impact+(data.extra && !winner ? ' · 再动' : '')+(status?' · '+status:''));
+    return result(next,text+special+promoted+(victims.length>1?' · 吃 '+victims.length+' 枚':'')+gain+impact+(data.extra && !winner ? ' · 再动' : '')+(status?' · '+status:''));
   }
 
   return {placement,drops,won:c=>lines().won(c),scores:()=>lines().scores(),promotionOptions,targets,legal,moves,view,evaluate,initial,play,attacked,danger,captures,chasePairs,setupIssue,positionKey};

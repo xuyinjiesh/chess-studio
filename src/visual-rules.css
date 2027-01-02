@@ -49,6 +49,18 @@
 .vr-match :is(input[type=number],select),.vr-dialog :is(input:not([type=checkbox]),select) {
   background:var(--s-panel); color:var(--s-ink); height:34px; min-width:0; padding:0 8px; border:1px solid var(--s-line); border-radius:7px; font-size:13px;
 }
+.vr-limit-row {display:flex;align-items:center;gap:6px;margin:8px 0}
+.vr-match .vr-limit-row select {width:0;flex:1;margin:0;padding:0 4px}
+.vr-match .vr-limits label select {width:75%}
+.vr-match .vr-limits details {padding:8px 0;margin-top:6px}
+.vr-match .vr-limits details summary {justify-content:space-between;font-weight:500;overflow-wrap:anywhere}
+.vr-limits summary svg {flex-shrink:0}
+.vr-match .vr-limits details:not([open]) summary svg {transform:none}
+.vr-limits button {color:var(--s-accent);background:none;border:0;padding:6px 2px;cursor:pointer}
+.vr-limits details button {color:#bb5342}
+.vr-pierce {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.vr-pierce .pi-check {margin:0;font-size:12px}
+.vr-pierce p {grid-column:1/-1}
 .vr-match .pl-weights {padding:6px 0 0;border:0}
 .vr-match .pl-weights label {justify-content:space-between;overflow-wrap:anywhere}
 .vr-match .pl-weights input {flex-shrink:0}

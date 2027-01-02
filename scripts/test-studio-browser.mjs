@@ -61,6 +61,7 @@ async function captureAndRedeploy(counter,undoLabel){
 async function loadXiangqi(){
   await button('浏览模板').click();
   await expect(page.locator('.template-gallery button')).toHaveCount(7);
+  await expect(page.locator('.template-gallery button').filter({hasText:'角斗棋'})).toHaveCount(0);
   await expect(page.locator('.vr-template')).toHaveCount(0);
   await page.locator('.template-gallery button').filter({hasText:'中国象棋'}).click();
   await expect.poll(async()=> (await draft()).rules.visual?.match?.pursuit?.check).toBe(true);
@@ -381,6 +382,21 @@ try{
   await ready();
   await cell(7,7).click();
   await expect(count).toHaveText('1');
+  await button('返回编辑').click();
+  await page.goto(server.resolvedUrls.local[0]+'#/gallery/wrestle-chess/v1');
+  await button('复制到编辑器').click();
+  await expect.poll(async()=> (await draft()).name).toBe('角斗棋 · 副本');
+  await page.getByText('对局规则',{exact:true}).first().click();
+  await page.locator('.vr-limits>summary').click();
+  await expect(page.locator('.vr-limits details')).toHaveCount(2);
+  await button('开始试玩').click();
+  await box('white').locator('.box-stack').nth(3).click();await cell(0,0).click();
+  await expect(count).toHaveText('1');
+  await box('black').locator('.box-stack').nth(5).click();await cell(1,1).click();
+  await expect(count).toHaveText('2');
+  await cell(0,0).click();await cell(2,2).click();
+  await expect(count).toHaveText('3');
+  await expect(page.getByText('红方获胜',{exact:true}).first()).toBeVisible();
   await button('返回编辑').click();
   await button('浏览模板').click();
   await page.locator('.template-gallery button').filter({hasText:'日本将棋'}).click();

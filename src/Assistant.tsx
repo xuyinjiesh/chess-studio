@@ -7,7 +7,7 @@ import type {Project} from './model';
 import {areaName,asVisual,isVisual} from './visual';
 import type {PieceRule} from './visual-schema';
 
-const modes={same:'移动吃子',none:'不能吃子',separate:'独立吃子',jump:'跳吃',ranged:'远程吃子'};
+const modes={same:'移动吃子',none:'不能吃子',separate:'独立吃子',pierce:'贯穿吃子',jump:'跳吃',ranged:'远程吃子'};
 const events={start:'回合开始',move:'移动',capture:'吃子',death:'被吃',enter:'进入区域',edge:'抵达底线',deploy:'上场'};
 const effects={again:'再动',promote:'升变',hand:'回手',win:'获胜',lose:'判负'};
 function describe(rule:PieceRule,p:Project){

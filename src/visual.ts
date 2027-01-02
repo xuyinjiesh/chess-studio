@@ -285,6 +285,9 @@ export function asVisual(project:Project, oldPattern = project.board.pattern):Pr
     !old && ['gomoku','reversi'].includes(project.rules.engine)?placementMatch(project.rules.engine==='reversi',project.rules.winLength):undefined);
   if (match) {
     visual.match=keepMatch(match,ids);
+    if(match.limits) visual.match.limits=match.limits.filter(l=>
+      (!l.type||ids.has(l.type))&&(!l.countType||ids.has(l.countType))&&
+      [l.region,l.countRegion].every(id=>!id||project.regions.some(r=>r.id===id)));
     if (match.score) visual.match.score={...match.score,types:match.score.types.filter(t=>ids.has(t.type)),
       regions:match.score.regions.filter(t=>project.regions.some(r=>r.id===t.region))};
   }

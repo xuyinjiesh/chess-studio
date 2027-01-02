@@ -19,10 +19,10 @@ type Props = {
   onCopy?:(project:Project,type?:string)=>void;
 };
 
-const checkLabels = {empty:'须为空',occupied:'须有子',friend:'须有己子',enemy:'须有敌子',type:'须有',notType:'不能有'};
+const checkLabels = {notEnemy:'不能有敌子',notFriend:'不能有己子',empty:'须为空',occupied:'须有子',friend:'须有己子',enemy:'须有敌子',type:'须有',notType:'不能有'};
 const eventLabels = {start:'己方回合开始',move:'移动后',capture:'吃子时',death:'被吃时',enter:'进入区域',edge:'到达对方底线',deploy:'从手牌放置'};
 const effectLabels = {again:'再次行动',promote:'升变为',hand:'返回手牌',win:'己方获胜',lose:'己方落败'};
-const modeLabels = {same:'吃子沿用移动范围与条件',none:'不能吃子',separate:'吃子后移到敌子所在格',ranged:'远程攻击，棋子留在原地',jump:'跳过相邻敌子并吃掉它，落在其后空格'};
+const modeLabels = {pierce:'贯穿吃子',same:'吃子沿用移动范围与条件',none:'不能吃子',separate:'吃子后移到敌子所在格',ranged:'远程攻击，棋子留在原地',jump:'跳过相邻敌子并吃掉它，落在其后空格'};
 const typeName = (p:Project,id?:string) => p.pieceTypes.find(t=>t.id===id)?.name||'';
 
 function relative(c:Cell,hex:boolean) {
@@ -88,7 +88,7 @@ function RangeView({project,caption,source,icon,jump=false,first=false}:{
         const conditional=(active||firstOnly)&&groupAt(range,c);
         const label=relative(c,hex)+(edge?(limit===24?'，无限格':'，最远 '+limit+' 格'):'')+
           (conditional?'，有落点条件':'')+(firstOnly?'，仅首步':'')+(tooClose?'，间隔不足':'');
-        const content=field?<b>{({empty:'空',occupied:'有',friend:'己',enemy:'敌',type:'是',notType:'非'})[field.kind]}</b>:
+        const content=field?<b>{({notEnemy:'非敌',notFriend:'非己',empty:'空',occupied:'有',friend:'己',enemy:'敌',type:'是',notType:'非'})[field.kind]}</b>:
           edge?<b>{limit===24?'∞':limit}</b>:tooClose?'−':firstOnly?'○':active?<i/>:null;
         const className=[(col+row)%2?'odd':'',conditional?'conditional':'',field?'field':''].join(' ');
         return active||firstOnly?<button key={key} style={style} aria-label={label} title={label} className={className}
@@ -128,17 +128,20 @@ function SpecialGuide({project,rule}:{project:Project;rule:PieceRule}) {
   });
 }
 
+import {describeLimit} from './action-limits';
+
 function OutcomeGuide({project}:{project:Project}) {
   const m=project.rules.visual?.match;
   if (!m) return null;
   const ban=m.line?.forbidden;
   const reset=m.reset?.map(id=>typeName(project,id)).join('、');
   return <details>
-    <summary>胜负与和棋</summary>
+    <summary>胜负与和棋{m.limits?.length?' · 行动限制':''}</summary>
+    {m.limits?.map((l,i)=><p key={i}>{describeLimit(project,l)}。</p>)}
     {m.royal&&<p>核心棋子为{typeName(project,m.royal)}。{m.protect!==false&&'禁止送将或直接吃掉核心棋子。'}{m.mate!==false&&'被将死判负。'}</p>}
     {m.line&&<p>同色{m.line.exact?'恰好':'至少'}连成 {m.line.length} 枚获胜。</p>}
     {ban&&<p>{ban.side==='both'?'双方':sideLabel(project,ban.side)}禁手 · {[ban.overline&&'长连',ban.doubleThree&&'三三',ban.doubleFour&&'四四'].filter(Boolean).join('、')}。恰好成线优先。</p>}
-    <p>{m.royal&&m.mate!==false?'其他':''}无合法行动时，{m.stuck==='pass'?'自动跳过，双方均不能行动时'+(m.score?'计分':'和棋'):m.stuck==='score'?'立即计分':m.stuck==='lose'?'当前方负':m.stuck==='win'?'当前方胜':'和棋'}。</p>
+    <p>{m.royal&&m.mate!==false?'其他':''}无合法行动时，{m.stuck==='pass'?'自动跳过，双方均不能行动时'+(m.score?'计分':'和棋'):m.stuck==='score'?'立即计分':m.stuck==='lose'?'当前方负':m.stuck==='win'?'当前方胜':m.stuck==='manual'?'不自动判定':'和棋'}。</p>
     {m.score&&<p>盘上每子 1 分，{m.score.order==='more'?'高':'低'}分胜，同分和棋。
       {m.score.types.map(t=>typeName(project,t.type)+'计 '+t.value+' 分。')}
       {m.score.regions.map(t=>project.regions.find(r=>r.id===t.region)?.name+'每子加 '+t.value+' 分。')}</p>}
@@ -187,6 +190,7 @@ function VisualGuide({project,piece,rule,side}:{project:Project;piece:PieceType;
       {moving&&<>
       {rule.zone&&<p>活动区域 · {areaName(project,rule.zone)}</p>}
       <strong>{modeLabels[rule.mode]}</strong>
+      {rule.mode==='pierce'&&<p>{[rule.pierce?.path!==false&&'吃沿途敌子',rule.pierce?.end!==false&&'吃落点敌子',rule.pierce?.empty!==false&&'可落空格',rule.pierce?.friend!==false&&'可越过己子'].filter(Boolean).join(' · ')}</p>}
       <p>图中向上代表己方前进方向，∞ 表示不限距离。</p>
       {project.rules.visual?.captureToHand&&hand&&rule.mode!=='none'&&<p>吃子后可转为己方手牌。</p>}
       <SpecialGuide project={project} rule={rule}/>

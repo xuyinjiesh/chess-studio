@@ -14,6 +14,7 @@ type RangeProps={
 
 const brushes={
   empty:['空','必须为空'],occupied:['有','必须有子'],friend:['己','己方棋子'],enemy:['敌','敌方棋子'],
+  notFriend:['非己','不能为己方'],notEnemy:['非敌','不能为敌方'],
   type:['是','指定棋种'],notType:['非','排除棋种']
 } as const;
 type Brush=keyof typeof brushes;
@@ -226,7 +227,7 @@ export function RangeEditor(props:RangeProps){
         <RangeMap {...editor} radius={radius} editing={editing} target={target} select={select} paint={paint}/>
       </div>
       {editing?<div className="pi-presets pi-tools" role="group" aria-label={caption+'条件笔'}>
-        {(['empty','occupied','friend','enemy'] as const).map(kind=>
+        {(['empty','occupied','friend','enemy','notFriend','notEnemy'] as const).map(kind=>
           <button key={kind} aria-pressed={brush===kind} onClick={()=>setBrush(kind)}>
             <strong aria-hidden="true" data-field={kind}>{brushes[kind][0]}</strong>{brushes[kind][1]}
           </button>)}

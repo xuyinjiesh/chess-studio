@@ -7,7 +7,7 @@ export type PathRule = {
   type?: string;
 };
 export type ConditionCell = Cell & {
-  kind: 'empty' | 'occupied' | 'friend' | 'enemy' | 'type' | 'notType';
+  kind: 'empty' | 'occupied' | 'friend' | 'enemy' | 'notFriend' | 'notEnemy' | 'type' | 'notType';
   type?: string;
 };
 export type LandingCondition = {
@@ -83,7 +83,19 @@ export type Drop = {excludeRanks?:number; uniqueFile?:boolean; noMate?:boolean; 
 export type Forbidden = {side:Side|'both';overline?:boolean;doubleThree?:boolean;doubleFour?:boolean};
 export type Line = {length:number;exact?:boolean;forbidden?:Forbidden};
 export type Score = {order:'more'|'less';types:{type:string;value:number}[];regions:{region:string;value:number}[]};
+// Count the position before the action. A hand is one completed action by either side.
+export type ActionLimit = {
+  measure:'ply'|'own'|'enemy'|'all';
+  countType?:string;
+  countRegion?:string;
+  op:'lt'|'eq'|'gte';
+  value:number;
+  action:'place'|'move'|'capture'|'any';
+  type?:string;
+  region?:string;
+};
 export type MatchRules = {
+  limits?:ActionLimit[];
   line?:Line;
   score?:Score;
   setup?:boolean;
@@ -92,7 +104,7 @@ export type MatchRules = {
   royal?: string;
   protect?: boolean;
   mate?: boolean;
-  stuck?: 'draw' | 'lose' | 'win' | 'pass' | 'score';
+  stuck?: 'draw' | 'lose' | 'win' | 'pass' | 'score' | 'manual';
   repeat?: number;
   quiet?: number;
   reset?: string[];
@@ -115,7 +127,8 @@ export type PieceRule = {
   specials?: SpecialMove[];
   move: RangeRule;
   capture: RangeRule;
-  mode: 'same' | 'separate' | 'none' | 'ranged' | 'jump';
+  mode: 'same' | 'separate' | 'none' | 'ranged' | 'jump' | 'pierce';
+  pierce?:{path:boolean;end:boolean;empty:boolean;friend:boolean};
   doubleStep?: boolean;
   events: VisualEvent[];
 };
@@ -216,6 +229,23 @@ function readDrop(raw:unknown,types:Set<string>,regions:Set<string>,hex:boolean)
 function readMatch(raw:unknown,types:Set<string>,regions:Set<string>):MatchRules {
   if (!object(raw)) throw new Error('对局规则无效。');
   const match:MatchRules={};
+  if(raw.limits!==undefined){
+    if(!Array.isArray(raw.limits)||raw.limits.length>32)throw new Error('最多添加 32 条行动限制。');
+    match.limits=raw.limits.map((l:unknown):ActionLimit=>{
+      if(!object(l)||!oneOf(l.measure,'ply','own','enemy','all')||!oneOf(l.op,'lt','eq','gte')||
+        !oneOf(l.action,'place','move','capture','any')||!integer(l.value,0,9999))
+        throw new Error('行动限制条件无效。');
+      const limit:ActionLimit={measure:l.measure,op:l.op,value:l.value,action:l.action};
+      for(const k of ['type','region','countType','countRegion'] as const){
+        const v=l[k];
+        if(v===undefined)continue;
+        if(typeof v!=='string'||!(k==='type'||k==='countType'?types:regions).has(v))
+          throw new Error('行动限制引用了不存在的棋种或区域。');
+        limit[k]=v;
+      }
+      return limit;
+    });
+  }
   if (raw.royal!==undefined) {
     if (typeof raw.royal!=='string'||!types.has(raw.royal)) throw new Error('核心棋子不存在。');
     match.royal=raw.royal;
@@ -226,7 +256,7 @@ function readMatch(raw:unknown,types:Set<string>,regions:Set<string>):MatchRules
     match[k]=raw[k];
   }
   if (raw.stuck!==undefined) {
-    if (!oneOf(raw.stuck,'draw','lose','win','pass','score')) throw new Error('没有合法行动时的判定无效。');
+    if (!oneOf(raw.stuck,'draw','lose','win','pass','score','manual')) throw new Error('没有合法行动时的判定无效。');
     match.stuck=raw.stuck;
   }
   if (raw.line!==undefined) {
@@ -326,7 +356,7 @@ function readConditions(raw: unknown, types: Set<string>): LandingCondition[] {
     const to = offset(group.to,targets);
     const used = new Set([to.row+','+to.col]);
     const cells = group.cells.map((c: unknown): ConditionCell => {
-      if (!object(c) || !oneOf(c.kind,'empty','occupied','friend','enemy','type','notType'))
+      if (!object(c) || !oneOf(c.kind,'empty','occupied','friend','enemy','notFriend','notEnemy','type','notType'))
         throw new Error('未知的落点条件。');
       const cell: ConditionCell = {...offset(c,used),kind:c.kind};
       if (c.kind === 'type' || c.kind === 'notType') {
@@ -415,7 +445,7 @@ export function validateVisual(raw: unknown, types: Set<string>, regions: Set<st
   if (!object(raw) || !object(raw.pieces) || !object(raw.hands) || Object.keys(raw.pieces).length !== types.size)
     throw new Error('请为每种棋子配置可视化规则和双方手牌。');
   const pieces = Object.fromEntries(Object.entries(raw.pieces).map(([id, rule]): [string, PieceRule] => {
-    if (!types.has(id) || !object(rule) || !oneOf(rule.mode, 'same','separate','none','ranged','jump') ||
+    if (!types.has(id) || !object(rule) || !oneOf(rule.mode, 'same','separate','none','ranged','jump','pierce') ||
         !Array.isArray(rule.events) || rule.events.length > 16 ||
         rule.doubleStep !== undefined && typeof rule.doubleStep !== 'boolean')
       throw new Error('棋子规则无效，每种棋子最多设置 16 个触发效果。');
@@ -453,6 +483,12 @@ export function validateVisual(raw: unknown, types: Set<string>, regions: Set<st
     if (rule.action!==undefined) {
       if (!oneOf(rule.action,'move','place','both','fixed')) throw new Error('棋子行动方式无效。');
       extra.action=rule.action;
+    }
+    if(rule.pierce!==undefined){
+      const p=rule.pierce;
+      if(!object(p)||typeof p.path!=='boolean'||typeof p.end!=='boolean'||typeof p.empty!=='boolean'||typeof p.friend!=='boolean')
+        throw new Error('贯穿吃子设置无效。');
+      extra.pierce={path:p.path,end:p.end,empty:p.empty,friend:p.friend};
     }
     if(rule.capturedAs!==undefined){
       if(typeof rule.capturedAs!=='string'||!types.has(rule.capturedAs))throw new Error('请指定已有的入盒棋种。');

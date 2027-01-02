@@ -68,7 +68,7 @@ export function pathConflict(range:RangeRule,group:LandingCondition,hex:boolean)
   let required=0,forbidden=0;
   for(const test of group.cells){
     const ray=rayAt(test,hex);
-    if(ray.dir!==dir||ray.distance>=distance||test.kind==='notType')continue;
+    if(ray.dir!==dir||ray.distance>=distance||['notType','notFriend','notEnemy'].includes(test.kind))continue;
     if(test.kind==='empty')forbidden++;
     else required++;
   }

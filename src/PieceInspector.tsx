@@ -32,7 +32,7 @@ type Props = {
 };
 
 const modes = {
-  same: '与移动相同', separate: '独立吃子范围', ranged: '远程攻击', jump: '跳吃', none: '不能吃子',
+  pierce:'贯穿吃子', same: '与移动相同', separate: '独立吃子范围', ranged: '远程攻击', jump: '跳吃', none: '不能吃子',
 } as const;
 const conditions = {
   start: '己方回合开始时', move: '移动后', capture: '吃子时', death: '被吃时', enter: '进入区域时', edge: '到达对方底线时', deploy: '从手牌放置时',
@@ -256,13 +256,22 @@ function PieceEditor({project,type,side,dropCount,blocked,update,onAI,onPlace,on
     <section>
       <div className="pi-line">
         <h3><Swords size={15}/>吃子方式</h3>
-        <select aria-label="吃子方式" value={rule.mode} onChange={e=>updateRule({mode:e.target.value as PieceRule['mode']})}>
+        <select aria-label="吃子方式" value={rule.mode} onChange={e=>{
+          const mode=e.target.value as PieceRule['mode'];
+          updateRule({mode,...(mode==='pierce'&&!rule.capture.path?{capture:{...rule.capture,jump:true}}:{})});
+        }}>
           {options(modes)}
         </select>
       </div>
       {rule.mode==='same'&&<div className="pi-line pi-note">
         <span>跟随移动范围及条件</span>
         <button className="pi-link" onClick={()=>updateRule({mode:'separate',capture:structuredClone(rule.move)})}>复制并独立编辑<ChevronRight size={13}/></button>
+      </div>}
+      {rule.mode==='pierce'&&<div className="vr-pierce">
+        {([['path','吃沿途敌子'],['end','吃落点敌子'],['empty','可落在空格'],['friend','可越过己子']] as const).map(([key,label])=>
+          <label key={key} className="pi-check"><input type="checkbox" checked={rule.pierce?.[key]??true}
+            onChange={e=>updateRule({pierce:{path:true,end:true,empty:true,friend:true,...rule.pierce,[key]:e.target.checked}})}/>{label}</label>)}
+        <p className="pi-note">沿直线结算。没有吃子时，按移动范围判断。</p>
       </div>}
       {rule.mode==='jump'&&<p className="pi-note">越过相邻的敌子，落到其后方空格并吃掉它。</p>}
       {rule.mode==='ranged'&&<p className="pi-note">攻击范围内的敌子，自身停留在原地。</p>}
