@@ -25,6 +25,8 @@ import {dealPiece, storePiece, usesStoneSupply, hasPieceBoxes, type Stock} from 
 import { galleryHash, parseGalleryHash } from './gallery-format';
 import { Inspector, Modal, type Tab } from './components';
 import { coord, clone, sameCell, sideLabel, usesRedSide, uid, validateProject, type Cell, type GameState, type Move, type Piece, type Project, type Side } from './model';
+import originalIntransitive from '../scripts/rules/intransitive.js?raw';
+import {visualIntransitiveCopy} from './intransitive';
 import originalWrestle from '../scripts/rules/wrestle.js?raw';
 import { visualWrestleCopy } from './wrestle';
 import { TEMPLATES, CLASSIC_TEMPLATES, TEMPLATE_TAGS, CUSTOM_CODE } from './templates';
@@ -156,7 +158,8 @@ export default function App(){
     try{
       // Convert only the published original. Never overwrite a modified script or saved draft.
       const original=source.id==='wrestle-chess'&&source.rules.code.replaceAll('\r','').trim()===originalWrestle.replaceAll('\r','').trim();
-      const design=original?asVisual(visualWrestleCopy(source)):source;
+      const rps=source.id==='intransitive'&&source.rules.code.replaceAll('\r','').trim()===originalIntransitive.replaceAll('\r','').trim();
+      const design=original?asVisual(visualWrestleCopy(source)):rps?asVisual(visualIntransitiveCopy(source)):source;
       const draft=validateProject(project),copy={...validateProject(design),id:uid(),name:source.name.slice(0,55)+' · 副本'};
       const next=[copy,draft,...loadLibrary().filter(p=>p.id!==draft.id)];
       localStorage.setItem(LIBRARY,JSON.stringify(next));setLibrary(next);update(copy);

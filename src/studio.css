@@ -116,7 +116,7 @@ html[data-theme=dark] .studio {
 .studio .move-hint:not(.capture) {background:#10694eba;box-shadow:0 0 0 4px #ffffff40;width:21%;height:21%}
 .studio .move-hint.capture {border-color:#187459ad}
 .studio .move-hint[data-preview="move"] {opacity:1;background:#087253;box-shadow:0 0 0 2px #ffffff91}
-.studio .move-hint[data-preview="capture"] {opacity:1;border-color:#ce5717;width:94%;height:auto;aspect-ratio:1;box-shadow:0 0 0 1px #fff9}
+.studio .move-hint[data-preview="capture"] {opacity:1;border-color:#c4372c;width:94%;height:auto;aspect-ratio:1;box-shadow:0 0 0 1px #fff9}
 .studio .right-panel {flex:0 0 clamp(322px,25vw,380px);background:var(--s-panel)}
 .studio .panel-tabs {gap:26px;min-height:53px}
 .studio .panel-tabs button {font-size:14px}

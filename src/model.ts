@@ -7,7 +7,7 @@ export type Engine = 'chess' | 'xiangqi' | 'gomoku' | 'reversi' | 'custom';
 export type Cell = { row: number; col: number };
 export type Piece = Cell & { id: string; type: string; side: Side };
 export type PieceType = { costume?:Costume; id: string; name: string; symbol: string; blackSymbol?: string; neutral?: boolean; shape: 'chess' | 'xiangqi' | 'stone' | 'token' };
-export type Region = { id: string; name: string; color: string; cells: Cell[]; tag: string };
+export type Region = { owner?: Side; id: string; name: string; color: string; cells: Cell[]; tag: string };
 export interface Project {
   version: 1;
   botStrategy?: BotStrategy;
@@ -86,7 +86,7 @@ export function validateProject(input: unknown): Project {
   if (!Array.isArray(p.regions) || p.regions.length > 32) throw new Error('区域列表无效。');
   const regionIds = new Set<string>();
   for (const r of p.regions) {
-    if (!isObject(r) || !shortString(r.id) || regionIds.has(String(r.id)) || !shortString(r.name, 40) || !shortString(r.tag, 40) || !color(r.color) || !Array.isArray(r.cells) || r.cells.length > 576 || !r.cells.every(cellValid)) throw new Error('区域配置无效。');
+    if (!isObject(r) || (r.owner!==undefined && r.owner!=='white' && r.owner!=='black') || !shortString(r.id) || regionIds.has(String(r.id)) || !shortString(r.name, 40) || !shortString(r.tag, 40) || !color(r.color) || !Array.isArray(r.cells) || r.cells.length > 576 || !r.cells.every(cellValid)) throw new Error('区域配置无效。');
     if (r.cells.some((c:Cell)=>missing.has(c.row+','+c.col))) throw new Error('区域不能包含挖空位置。');
     regionIds.add(r.id);
   }
@@ -114,7 +114,7 @@ export function validateProject(input: unknown): Project {
     board: {...(b.drawing===undefined?{}:{drawing:drawing(b.drawing,cellValid)}),rows: Number(b.rows), cols: Number(b.cols), pattern: b.pattern as Project['board']['pattern'], light: String(b.light), dark: String(b.dark), coordinates: b.coordinates,...(b.hexLayout!==undefined?{hexLayout:b.hexLayout as Project['board']['hexLayout']} : {}),...(b.theme!==undefined?{theme:b.theme as BoardTheme}:{}),...(holes.length ? {holes} : {})},
     pieceTypes: p.pieceTypes.map(t => ({...(t.costume===undefined?{}:{costume:costume(t.costume)}),id:t.id, name:t.name, symbol:t.symbol, ...(t.blackSymbol !== undefined ? {blackSymbol:t.blackSymbol} : {}), shape:t.shape,...(t.neutral !== undefined ? {neutral:t.neutral} : {})})),
     pieces: p.pieces.map(pc => ({id:pc.id, type:pc.type, side:pc.side, row:pc.row, col:pc.col})),
-    regions: p.regions.map(r => ({id:r.id,name:r.name,color:r.color,tag:r.tag,cells:r.cells.map((c: Cell)=>({row:c.row,col:c.col}))})),
+    regions: p.regions.map(r => ({id:r.id,name:r.name,color:r.color,tag:r.tag,...(r.owner?{owner:r.owner}:{}),cells:r.cells.map((c: Cell)=>({row:c.row,col:c.col}))})),
     rules: {engine:p.rules.engine as Engine,code:p.rules.code,winLength:Number(p.rules.winLength),firstTurn:p.rules.firstTurn as Side,...(visual ? {visual} : {})},
     ui: {...(handSides ? {handSides:[...handSides]} : {}),...(handLayout ? {handLayout} : {}),accent:String(p.ui.accent),showHints:p.ui.showHints,showHistory:p.ui.showHistory,...(p.ui.sideLabels ? {sideLabels:{white:String((p.ui.sideLabels as Record<string,unknown>).white),black:String((p.ui.sideLabels as Record<string,unknown>).black)}} : {}),...(p.ui.sideColors ? {sideColors:{white:String((p.ui.sideColors as Record<string,unknown>).white),black:String((p.ui.sideColors as Record<string,unknown>).black)}} : {})},
   };

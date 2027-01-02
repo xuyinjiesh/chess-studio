@@ -22,12 +22,12 @@ function describe(rule:PieceRule,p:Project){
   const drop=rule.action==='place'||rule.action==='both'?[rule.drop?.supply==='free'?'直接落子':'从棋盒落子',
     rule.drop?.area&&areaName(p,rule.drop.area),
     b&&[arrows(b.dirs),b.optional?'可夹':'必夹',b.min+'–'+(b.max??'∞'),{flip:'翻转',remove:'移除',convert:'换种',hand:'收入手牌'}[b.effect],b.chain&&'连锁'].filter(Boolean).join(' ')]:[];
-  return [...drop,rule.immune&&'免疫夹击',...(rule.action==='place'||rule.action==='fixed'?[rule.action==='fixed'&&'固定']:[range(rule.move),rule.doubleStep&&'首步可走两格',modes[rule.mode],!['none','same'].includes(rule.mode)&&range(rule.capture),
+  return [...drop,rule.immune&&'免疫夹击',...(rule.action==='place'||rule.action==='fixed'?[rule.action==='fixed'&&'固定']:[range(rule.move),rule.doubleStep&&'首步可走两格',modes[rule.mode],rule.targets&&((rule.targets.mode==='only'?'仅吃':'排除')+(rule.targets.types.map(id=>p.pieceTypes.find(t=>t.id===id)?.name).join('、')||'无')),!['none','same'].includes(rule.mode)&&range(rule.capture),
     rule.zone&&'活动区域 '+areaName(p,rule.zone),
     ...(rule.conditional||[]).map(c=>areaName(p,c.when)+'附加'+({both:'走吃',move:'移动',capture:'吃子'})[c.use]+' '+range(c.range)),
     ...(rule.threats||[]).map(t=>'威胁'+p.pieceTypes.find(x=>x.id===t.type)?.name+' '+range(t.range)),
     ...(rule.specials||[]).map(s=>s.name)]),
-    ...rule.events.map(e=>events[e.when]+(p.regions.find(r=>r.id===e.region)?.name||'')+' → '+effects[e.effect]+[e.type,...(e.alternatives||[])].map(id=>p.pieceTypes.find(t=>t.id===id)?.name).filter(Boolean).join(' / '))].filter(Boolean).join(' · ');
+    ...rule.events.map(e=>events[e.when]+(e.ownership?{own:'己方区域',enemy:'敌方区域',neutral:'中立区域'}[e.ownership]:p.regions.find(r=>r.id===e.region)?.name||'')+' → '+effects[e.effect]+[e.type,...(e.alternatives||[])].map(id=>p.pieceTypes.find(t=>t.id===id)?.name).filter(Boolean).join(' / '))].filter(Boolean).join(' · ');
 }
 
 type Plan={base:Project;next:Project;type?:string};

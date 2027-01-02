@@ -404,6 +404,15 @@ export default function visualGame(project, state, boardTopology) {
         if (c.use!=='move') trace(c.range,true,null,inactive);
       }
       if (rule.specials) addSpecials(piece,found,blocked,pass==='attack');
+      // Filter actual victims, including remote takes and every hit on a piercing move.
+      const filter=rule.targets;
+      if (filter) for (const [id,t] of found) {
+        if (!t.victim) continue;
+        const denied=(t.hits||[t.victim]).find(p=>filter.types.includes(p.type)!==(filter.mode==='only'));
+        if (!denied) continue;
+        found.delete(id);
+        blocked?.set(id,nameOf(piece.type)+'不能吃'+nameOf(denied.type));
+      }
     }
     if (pass==='attack'||pass==='threat') {
       for (const t of rule.threats||[]) trace(t.range,true,t);
@@ -435,9 +444,9 @@ export default function visualGame(project, state, boardTopology) {
     if (!triggers.includes(event.when)) return false;
     if (event.camp) return !!from && Math.min(rank(from),rank(piece))<event.camp.depth;
     if (event.when !== 'enter') return true;
-    const area = regions.find(r => r.id === event.region);
-    return area?.cells.some(c => key(c) === key(piece)) &&
-      (!from || !area.cells.some(c => key(c) === key(from)));
+    const owner=event.ownership==='own'?turn:event.ownership==='enemy'?other(turn):undefined;
+    return regions.some(r=>(event.ownership?r.owner===owner:r.id===event.region) &&
+      r.cells.some(c=>key(c)===key(piece)) && (!from||!r.cells.some(c=>key(c)===key(from))));
   }
 
   function moveTriggers(move,type,victim,special) {
@@ -595,7 +604,18 @@ export default function visualGame(project, state, boardTopology) {
       !state.winner && !auto && zones.some(z => z.owner === turn) ? cap&&total>=cap.value?'已达上限，请移动场上棋子。': '从棋盒拖到空格，或点选棋子再落子。' : '',
       pieces.some(canRecall) ? '将己方棋子拖回棋盒会消耗一步。' : ''
     ].filter(Boolean).join(' ');
-    return {zones,choices,interaction:auto?'place':'move',message};
+    const details=[];
+    if (match.showCounts) {
+      const rows=['white','black'].map(side=>{
+        const counts=new Map();
+        for(const p of pieces) if(p.side===side&&!neutral.has(p.type)) counts.set(p.type,(counts.get(p.type)||0)+1);
+        const label=project.ui.sideLabels?.[side]||(side==='white'?'白方':'黑方');
+        return label+'：'+pieceTypes.filter(t=>!t.neutral).map(t=>t.name+' '+(counts.get(t.id)||0)).join(' · ');
+      });
+      if(match.quiet) rows.push((match.reset?.length?'连续无进展':'连续未吃子')+'：'+(data.quiet||0)+' / '+2*match.quiet+' 手');
+      details.push({title:match.quiet?'兵力与和棋计数':'场上兵力',text:rows.join('\n')});
+    }
+    return {zones,choices,interaction:auto?'place':'move',message,...(details.length?{details}:{})};
   }
 
   function evaluate(side) {
@@ -871,9 +891,9 @@ export default function visualGame(project, state, boardTopology) {
 
   function finish(next,step) {
     delete data.passed;
-    if (winner) return;
+    if (winner && !match.quiet) return;
     let game=position(next);
-    if (match.royal) data.check=game.attacked(next);
+    if (!winner && match.royal) data.check=game.attacked(next);
     if (step && match.quiet) {
       if (step.reset) {
         data.quiet=0;
@@ -885,6 +905,7 @@ export default function visualGame(project, state, boardTopology) {
         if (!capped || n<=match.checkLimit) data.quiet=(data.quiet||0)+1;
       }
     }
+    if (winner) return;
     let stuck=game.legal().next().done;
     if (stuck && match.stuck==='pass' && !(data.check && match.royal && match.mate!==false)) {
       const skipped=next;

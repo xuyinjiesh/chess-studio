@@ -263,7 +263,7 @@ export function asVisual(project:Project, oldPattern = project.board.pattern):Pr
       if (b.effect==='convert'&&!b.convert) b.effect='flip';
     }
     return [id,{
-      ...rule,...(rule.capturedAs&&!ids.has(rule.capturedAs)?{capturedAs:undefined}:{}),...(drop?{drop}:{}),move:convert(rule.move),capture:convert(rule.capture),
+      ...rule,...(rule.targets?{targets:{...rule.targets,types:rule.targets.types.filter(t=>ids.has(t))}}:{}),...(rule.capturedAs&&!ids.has(rule.capturedAs)?{capturedAs:undefined}:{}),...(drop?{drop}:{}),move:convert(rule.move),capture:convert(rule.capture),
       ...(rule.zone&&!validArea(rule.zone)?{zone:undefined}:{}),
       ...(rule.conditional?{conditional:rule.conditional.filter(c=>validArea(c.when)).map(c=>({...c,range:convert(c.range)}))}:{}),
       ...(rule.threats?{threats:rule.threats.filter(t=>ids.has(t.type)).map(t=>({...t,range:convert(t.range)}))}:{}),
@@ -275,7 +275,7 @@ export function asVisual(project:Project, oldPattern = project.board.pattern):Pr
         return {...base,type,...(rest.length?{alternatives:rest}:{})};
       }).filter(e =>
         (e.effect!=='promote' || e.type && ids.has(e.type)) &&
-        (e.when!=='enter' || project.regions.some(r=>r.id===e.region)))
+        (e.when!=='enter' || e.ownership || project.regions.some(r=>r.id===e.region)))
     }];
   }));
   const hand = (side:Side) => Object.fromEntries(Object.entries(old?.hands[side] || {}).filter(([id])=>ids.has(id)));

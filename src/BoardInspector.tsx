@@ -355,6 +355,12 @@ function RegionSettings({project,update,tool,setTool,region,setRegion}: Props) {
         <label className="bi-field">区域名称
           <input type="text" value={current.name} maxLength={40} onChange={e=>editRegion({name:e.target.value})}/>
         </label>
+        <label className="bi-field">区域归属
+          <select value={current.owner||''} onChange={e=>editRegion({owner:e.target.value as Side||undefined})}>
+            <option value="">中立</option>
+            {(['white','black'] as const).map(s=><option key={s} value={s}>{sideLabel(project,s)}</option>)}
+          </select>
+        </label>
         <label className="bi-field">规则标签
           <input type="text" value={current.tag} maxLength={40} onChange={e=>editRegion({tag:e.target.value})}/>
         </label>

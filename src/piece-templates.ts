@@ -26,6 +26,7 @@ export function makeTemplate(source:Project, type:string, kind:TemplateKind):Pie
   if(!piece || !rule) throw new Error('仅可收藏可视化规则的棋子。');
   if(kind==='movement') {rule.events=[];delete rule.placement;}
   const typeIds = new Set(rule.events.flatMap(e=>[e.type,...(e.alternatives||[])]));
+  rule.targets?.types.forEach(t=>typeIds.add(t));
   typeIds.add(rule.capturedAs);
   for(const k of ['anchor','target','convert'] as const) typeIds.add(rule.drop?.bracket?.[k]);
   for(const move of rule.specials||[]) typeIds.add(move.type);
@@ -74,6 +75,7 @@ export function applyTemplate(project:Project, template:PieceTemplate, target?:s
   const rule = structuredClone(template.rule);
   const remap = (ref:string) => ref===piece.id ? id : resolve(ref,template.types,project.pieceTypes,'棋子');
   const b=rule.drop?.bracket;
+  if(rule.targets) rule.targets.types=rule.targets.types.map(remap);
   if(rule.capturedAs) rule.capturedAs=remap(rule.capturedAs);
   if(b) for(const k of ['anchor','target','convert'] as const) if(b[k]) b[k]=remap(b[k]);
   for(const t of rule.threats||[]) t.type=remap(t.type);

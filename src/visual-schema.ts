@@ -35,6 +35,7 @@ export type VisualEvent = {
   when: 'start' | 'move' | 'capture' | 'death' | 'enter' | 'edge' | 'deploy';
   effect: 'again' | 'promote' | 'hand' | 'win' | 'lose';
   region?: string;
+  ownership?: 'own'|'enemy'|'neutral';
   type?: string;
   alternatives?: string[];
   camp?: {depth:number; force:number; optional:boolean};
@@ -95,6 +96,7 @@ export type ActionLimit = {
   region?:string;
 };
 export type MatchRules = {
+  showCounts?:boolean;
   limits?:ActionLimit[];
   line?:Line;
   score?:Score;
@@ -115,6 +117,7 @@ export type MatchRules = {
 // constraints validate a setup only, never movement during play.
 export type Placement = {limit?:number;cells?:Cell[];homeFile?:boolean};
 export type PieceRule = {
+  targets?: {mode:'only'|'except';types:string[]};
   // Absent on v1 designs that enabled drops by adding stock to a box.
   action?:'move'|'place'|'both'|'fixed';
   drop?:Drop;
@@ -229,6 +232,10 @@ function readDrop(raw:unknown,types:Set<string>,regions:Set<string>,hex:boolean)
 function readMatch(raw:unknown,types:Set<string>,regions:Set<string>):MatchRules {
   if (!object(raw)) throw new Error('对局规则无效。');
   const match:MatchRules={};
+  if(raw.showCounts!==undefined){
+    if(typeof raw.showCounts!=='boolean')throw new Error('兵力显示设置无效。');
+    match.showCounts=raw.showCounts;
+  }
   if(raw.limits!==undefined){
     if(!Array.isArray(raw.limits)||raw.limits.length>32)throw new Error('最多添加 32 条行动限制。');
     match.limits=raw.limits.map((l:unknown):ActionLimit=>{
@@ -454,7 +461,10 @@ export function validateVisual(raw: unknown, types: Set<string>, regions: Set<st
           !oneOf(e.effect,'again','promote','hand','win','lose'))
         throw new Error('未知的触发条件或效果。');
       const event: VisualEvent = {when:e.when,effect:e.effect};
-      if (event.when === 'enter') {
+      if (event.when==='enter' && e.ownership!==undefined) {
+        if(!oneOf(e.ownership,'own','enemy','neutral')||e.region!==undefined) throw new Error('请选择区域归属或指定区域。');
+        event.ownership=e.ownership;
+      } else if (event.when === 'enter') {
         if (typeof e.region !== 'string' || !regions.has(e.region)) throw new Error('区域触发器需要指定已有区域。');
         event.region = e.region;
       }
@@ -480,6 +490,12 @@ export function validateVisual(raw: unknown, types: Set<string>, regions: Set<st
     if (rule.specials!==undefined && (!Array.isArray(rule.specials)||rule.specials.length>16))
       throw new Error('每种棋子最多设置 16 个特殊走法。');
     const extra:Partial<PieceRule>={};
+    if(rule.targets!==undefined){
+      const t=rule.targets;
+      if(!object(t)||!oneOf(t.mode,'only','except')||!Array.isArray(t.types)||t.types.length>types.size||
+        t.types.some(id=>!types.has(id))||new Set(t.types).size!==t.types.length) throw new Error('吃子对象必须是已有且不重复的棋种。');
+      extra.targets={mode:t.mode,types:[...t.types]};
+    }
     if (rule.action!==undefined) {
       if (!oneOf(rule.action,'move','place','both','fixed')) throw new Error('棋子行动方式无效。');
       extra.action=rule.action;

@@ -190,13 +190,14 @@ function VisualGuide({project,piece,rule,side}:{project:Project;piece:PieceType;
       {moving&&<>
       {rule.zone&&<p>活动区域 · {areaName(project,rule.zone)}</p>}
       <strong>{modeLabels[rule.mode]}</strong>
+      {rule.targets&&<p>{rule.targets.mode==='only'?'仅可吃':'不可吃'}：{rule.targets.types.map(id=>typeName(project,id)).join('、')||'无'}</p>}
       {rule.mode==='pierce'&&<p>{[rule.pierce?.path!==false&&'吃沿途敌子',rule.pierce?.end!==false&&'吃落点敌子',rule.pierce?.empty!==false&&'可落空格',rule.pierce?.friend!==false&&'可越过己子'].filter(Boolean).join(' · ')}</p>}
       <p>图中向上代表己方前进方向，∞ 表示不限距离。</p>
       {project.rules.visual?.captureToHand&&hand&&rule.mode!=='none'&&<p>吃子后可转为己方手牌。</p>}
       <SpecialGuide project={project} rule={rule}/>
       </>}
       {rule.events.map((event,i)=><p className="gr-trigger" key={i}><Zap size={14}/><span>
-        {eventLabels[event.when]}{event.camp&&('（起点或终点在敌阵 '+event.camp.depth+' 行内'+(event.camp.optional?'，可不升变'+(event.camp.force?'，最后 '+event.camp.force+' 行强制':''):'')+'）')}{event.when==='enter'?'「'+project.regions.find(r=>r.id===event.region)?.name+'」':''} → {effectLabels[event.effect]}{typeName(project,event.type)}{event.alternatives?.map(id=>' / '+typeName(project,id)).join('')}{event.alternatives?'（任选其一）':''}
+        {eventLabels[event.when]}{event.camp&&('（起点或终点在敌阵 '+event.camp.depth+' 行内'+(event.camp.optional?'，可不升变'+(event.camp.force?'，最后 '+event.camp.force+' 行强制':''):'')+'）')}{event.ownership?{own:'己方区域',enemy:'敌方区域',neutral:'中立区域'}[event.ownership]:event.when==='enter'?'「'+project.regions.find(r=>r.id===event.region)?.name+'」':''} → {effectLabels[event.effect]}{typeName(project,event.type)}{event.alternatives?.map(id=>' / '+typeName(project,id)).join('')}{event.alternatives?'（任选其一）':''}
         {event.when==='death'&&event.effect==='promote'?'并返回手牌':''}
         {returnsToHand(event)&&!hand?'（未开启棋盒）':''}
       </span></p>)}

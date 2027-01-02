@@ -149,12 +149,38 @@ export function MatchEditor({project,update,editPiece}:{project:Project;update:(
     </div>;
   }
   const placing=types.length>0&&types.every(t=>['place','fixed'].includes(spec.pieces[t.id].action||''));
+  const attackers=types.filter(t=>{
+    const r=spec.pieces[t.id];
+    return !['place','fixed'].includes(r.action||'')&&(r.mode!=='none'||r.specials?.some(s=>s.kind==='take')||r.conditional?.some(c=>c.use!=='move'));
+  });
   const core=<label>核心棋子<select value={m.royal||''} onChange={e=>patch({royal:e.target.value||undefined})}>
     <option value="">不指定</option>
     {types.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
   </select></label>;
   const summary=[m.repeat&&m.repeat+' 次重复',m.quiet&&m.quiet+' 回合',m.royal&&m.material&&'子力'].filter(Boolean).join(' · ');
   return <div className="vr-match">
+    {!!attackers.length&&<details>
+      <summary><Scale size={15}/>吃子关系<small>横行为进攻方</small><ChevronRight size={14}/></summary>
+      <p>点击切换可吃的敌方棋种。实际落点仍受走法和阻挡限制。</p>
+      <div className="vr-matrix">
+        <table aria-label="吃子关系"><thead><tr><th>目标 →</th>{types.map(t=><th scope="col" key={t.id}>{t.name}</th>)}</tr></thead>
+          <tbody>{attackers.map(a=>{
+            const filter=spec.pieces[a.id].targets;
+            return <tr key={a.id}><th scope="row">{a.name}</th>{types.map(t=>{
+              const ids=filter?.types||[],marked=ids.includes(t.id),mode=filter?.mode||'except';
+              const allowed=marked===(mode==='only');
+              return <td key={t.id}><button aria-label={a.name+'吃'+t.name} aria-pressed={allowed} onClick={()=>{
+                const next=asVisual(project);
+                const list=marked?ids.filter(id=>id!==t.id):[...ids,t.id];
+                next.rules.visual!.pieces[a.id].targets=mode==='except'&&!list.length?undefined:{mode,types:list};
+                update(next);
+              }}>{allowed?'✓':'–'}</button></td>;
+            })}</tr>;
+          })}</tbody>
+        </table>
+      </div>
+      <label><input type="checkbox" checked={!!m.showCounts} onChange={e=>patch({showCounts:e.target.checked})}/>对局中显示兵力和计数</label>
+    </details>}
     <Limits project={project} limits={m.limits} save={limits=>patch({limits:limits.length?limits:undefined})}/>
     <section>
       <h3><Crown size={15}/>胜负判定</h3>

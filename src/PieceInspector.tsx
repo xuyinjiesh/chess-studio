@@ -63,7 +63,8 @@ function TriggerEditor({events,type,project,onChange,action}:{
       const automatic = event.when==='start'||event.when==='death';
       const change = (patch:Partial<VisualEvent>) => {
         const e = {...event,...patch};
-        if(e.when==='enter') e.region ??= project.regions[0]?.id;
+        if(e.when!=='enter') delete e.ownership;
+        if(e.when==='enter'&&!e.ownership) e.region ??= project.regions[0]?.id;
         else delete e.region;
         if(e.effect==='promote') e.type ??= promotionTargets[0]?.id;
         else delete e.type;
@@ -75,7 +76,7 @@ function TriggerEditor({events,type,project,onChange,action}:{
         <div className="pi-line">
           <label>当<select aria-label="触发条件" value={event.when} onChange={e=>change({when:e.target.value as VisualEvent['when']})}>
             {Object.entries(conditions).filter(([k])=>event.when===k||(action==='fixed'?['start','death'].includes(k):
-              action==='place'?!['move','capture'].includes(k):action!=='move'||k!=='deploy')).map(([id,name])=><option key={id} value={id} disabled={id==='enter'&&!project.regions.length}>
+              action==='place'?!['move','capture'].includes(k):action!=='move'||k!=='deploy')).map(([id,name])=><option key={id} value={id} disabled={id==='enter'&&!project.regions.length&&!event.ownership}>
               {id==='deploy'?'落子后':name}{id==='enter'&&!project.regions.length?'（请先创建区域）':''}
             </option>)}
           </select></label>
@@ -86,9 +87,15 @@ function TriggerEditor({events,type,project,onChange,action}:{
           }}><ArrowUp size={14}/></button>}
           <button title="删除触发器" aria-label="删除触发器" onClick={()=>onChange(events.filter((_,j)=>i!==j))}><Trash2 size={14}/></button>
         </div>
-        {event.when==='enter'&&<label>在<select aria-label="触发区域" value={event.region} onChange={e=>change({region:e.target.value})}>
-          {project.regions.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
+        {event.when==='enter'&&<label>在<select aria-label="触发区域" value={event.ownership||'id:'+event.region} onChange={e=>{
+          const v=e.target.value;
+          change(v.startsWith('id:')?{region:v.slice(3),ownership:undefined}:{ownership:v as VisualEvent['ownership']});
+        }}>
+          <option value="enemy">敌方区域</option><option value="own">己方区域</option><option value="neutral">中立区域</option>
+          <optgroup label="指定区域">{project.regions.map(r=><option key={r.id} value={'id:'+r.id}>{r.name}</option>)}</optgroup>
         </select></label>}
+        {event.ownership&&!project.regions.some(r=>event.ownership==='neutral'?!r.owner:r.owner)&&
+          <p className="pi-note">还没有匹配的区域，请在「区域与手牌」中设置区域归属。</p>}
         <label><CornerDownRight size={14}/><select aria-label="触发效果" value={event.effect} onChange={e=>change({effect:e.target.value as VisualEvent['effect']})}>
           {Object.entries(effects).map(([id,name])=><option key={id} value={id} disabled={id==='promote'&&!promotionTargets.length}>
             {name}{id==='promote'&&!promotionTargets.length?'（请先添加其他棋子）':''}
@@ -188,7 +195,7 @@ function PieceEditor({project,type,side,dropCount,blocked,update,onAI,onPlace,on
   const moving=action==='move'||action==='both', placing=action==='place'||action==='both';
   const captureSides = visual?.captureToHand ? pieceBoxSides(project) : [];
   const updateRule = (patch:Partial<PieceRule>) => {
-    if(patch.action||patch.drop)onPreview('legal');
+    if(patch.action||patch.drop||'targets' in patch)onPreview('legal');
     else if(patch.mode==='same'||patch.mode==='none'||patch.move&&(patch.capture||rule.mode==='same'))onPreview('legal');
     else if(patch.mode||patch.capture)onPreview('capture');
     else if(patch.move||patch.doubleStep!==undefined)onPreview('move');
@@ -267,6 +274,25 @@ function PieceEditor({project,type,side,dropCount,blocked,update,onAI,onPlace,on
         <span>跟随移动范围及条件</span>
         <button className="pi-link" onClick={()=>updateRule({mode:'separate',capture:structuredClone(rule.move)})}>复制并独立编辑<ChevronRight size={13}/></button>
       </div>}
+      {(rule.mode!=='none'||rule.specials?.some(s=>s.kind==='take')||rule.conditional?.some(c=>c.use!=='move'))&&<>
+        <div className="pi-line">
+          <h3>吃子对象</h3>
+          <select aria-label="吃子对象" value={rule.targets?.mode||'any'} onChange={e=>{
+            const mode=e.target.value;
+            updateRule({targets:mode==='any'?undefined:{mode:mode as 'only'|'except',types:rule.targets?.types||[]}});
+          }}>
+            <option value="any">任意敌方棋子</option><option value="only">仅指定棋种</option><option value="except">排除指定棋种</option>
+          </select>
+        </div>
+        {rule.targets&&<div className="vr-chips vr-targets" role="group" aria-label="选择吃子对象">
+          {project.pieceTypes.filter(t=>!t.neutral).map(t=>{
+            const filter=rule.targets!,active=filter.types.includes(t.id);
+            return <button key={t.id} aria-pressed={active} onClick={()=>updateRule({targets:{...filter,
+              types:active?filter.types.filter(id=>id!==t.id):[...filter.types,t.id]}})}>{t.name}</button>;
+          })}
+          {rule.targets.mode==='only'&&!rule.targets.types.length&&<span>未选棋种，当前不能吃子。</span>}
+        </div>}
+      </>}
       {rule.mode==='pierce'&&<div className="vr-pierce">
         {([['path','吃沿途敌子'],['end','吃落点敌子'],['empty','可落在空格'],['friend','可越过己子']] as const).map(([key,label])=>
           <label key={key} className="pi-check"><input type="checkbox" checked={rule.pierce?.[key]??true}
