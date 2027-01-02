@@ -430,6 +430,8 @@ describe('horse leg blocking',()=>{
   it.each(['white','black'] as const)('checks both long axes for %s, including capture and preview',side=>{
     for(const engine of ['xiangqi','chess']){
       const p=asVisual(TEMPLATES.find(t=>t.rules.engine===engine)!);
+      // Deliberately partial movement fixtures omit both royals.
+      if (engine==='xiangqi') p.rules.visual!.match!.setup=false;
       const enemy=side==='white'?'black':'white';
       const horse={id:'horse',type:'n',side,...from};
       const target={row:2,col:4};
@@ -467,6 +469,7 @@ describe('landing and path conditions',()=>{
 
   it.each(['white','black'] as const)('prevents a %s elephant crossing the river or jumping a blocked eye',side=>{
     const p = asVisual(TEMPLATES[5]);
+    p.rules.visual!.match!.setup=false; // Geometry only, no generals on this board.
     p.rules.firstTurn = side;
     const enemy = side==='white'?'black':'white';
     const row = side==='white'?5:4;
@@ -490,6 +493,7 @@ describe('landing and path conditions',()=>{
 
   it.each(['white','black'] as const)('uses exactly one physical screen of either color for a %s cannon',side=>{
     const p = asVisual(TEMPLATES[5]);
+    p.rules.visual!.match!.setup=false; // Geometry only, no generals on this board.
     p.rules.firstTurn = side;
     const enemy = side==='white'?'black':'white';
     const origin = {row:3,col:0};

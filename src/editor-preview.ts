@@ -12,7 +12,7 @@ export function editorPreview(project: Project, piece: Piece, blocked?: Map<numb
     try {
       const state = initialState({...project, rules:{...project.rules, firstTurn:piece.side}});
       const moves = hints(project, state, piece);
-      if (blocked && project.rules.engine==='xiangqi' && ['n','c','b','r'].includes(piece.type))
+      if (blocked && project.rules.engine==='xiangqi')
         visualTargets(project,piece,'legal',blocked);
       // Promotion choices can share a destination.
       const unique = new Map(moves.map(to => [to.row * project.board.cols + to.col, to]));

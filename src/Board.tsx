@@ -223,6 +223,7 @@ export function Board({project,pieces,onStore,handTarget,selected,hints=[],block
           aria-label={`${coord(cell,rows)}${hole||outside?' 棋盘外':piece?` ${definition?.neutral?'中立':sideLabel(project,piece.side)}${definition?.shape==='xiangqi'?pieceSymbol(definition,piece.side):definition?.name||piece.type}`:' 空格'}${markers.find(m=>sameCell(m.cell,cell))?' '+markers.find(m=>sameCell(m.cell,cell))!.label:''}`} aria-description={hintLabel||undefined} title={[hintLabel,...regions.map(r=>r.name)].filter(Boolean).join(' · ')||undefined} role={mini?undefined:'gridcell'} tabIndex={hole&&tool!=='mask'?-1:0}
           onClick={e=>{if(hole&&tool!=='mask'||e.detail>0&&performance.now()-lastDrag.current<250)return;onCell?.(cell);}}>
           {legacyRegions.map(r=><span key={r.id} className="region-mark" style={{background:r.color+'55',borderColor:r.color}} title={r.name}/>)}
+          {!hole&&!hint&&hintLabel&&<span aria-hidden="true" className={'vr-cross'+(piece?' occupied':'')}>×</span>}
           {!hole&&hint&&<span className={`move-hint ${(preview?preview==='capture':piece)?'capture':''}`} data-preview={preview}/>}
         </button>;
       }))}

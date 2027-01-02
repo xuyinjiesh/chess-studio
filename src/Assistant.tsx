@@ -4,7 +4,7 @@ import {generatePieceRule,generateProject,type AISettings} from './ai';
 import {Board} from './Board';
 import {StrategyPanel} from './StrategyPanel';
 import type {Project} from './model';
-import {asVisual,isVisual} from './visual';
+import {areaName,asVisual,isVisual} from './visual';
 import type {PieceRule} from './visual-schema';
 
 const modes={same:'移动吃子',none:'不能吃子',separate:'独立吃子',jump:'跳吃',ranged:'远程吃子'};
@@ -19,6 +19,9 @@ function describe(rule:PieceRule,p:Project){
     r.skip?.length&&'排除 '+r.skip.length+' 个落点',
   ].filter(Boolean).join('、')||'无';
   return [range(rule.move),rule.doubleStep&&'首步可走两格',modes[rule.mode],!['none','same'].includes(rule.mode)&&range(rule.capture),
+    rule.zone&&'活动区域 '+areaName(p,rule.zone),
+    ...(rule.conditional||[]).map(c=>areaName(p,c.when)+'附加'+({both:'走吃',move:'移动',capture:'吃子'})[c.use]+' '+range(c.range)),
+    ...(rule.threats||[]).map(t=>'威胁'+p.pieceTypes.find(x=>x.id===t.type)?.name+' '+range(t.range)),
     ...(rule.specials||[]).map(s=>s.name),
     ...rule.events.map(e=>events[e.when]+(p.regions.find(r=>r.id===e.region)?.name||'')+' → '+effects[e.effect]+[e.type,...(e.alternatives||[])].map(id=>p.pieceTypes.find(t=>t.id===id)?.name).filter(Boolean).join(' / '))].filter(Boolean).join(' · ');
 }

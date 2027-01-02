@@ -8,9 +8,10 @@ import { RangeEditor } from './RangeEditor';
 import { Modal } from './components';
 import { pieceBoxSides, returnsToHand } from './piece-box';
 import { CostumeEditor } from './CostumeEditor';
-import { pieceSymbol, sideLabel, type PieceType, type Project, type Side } from './model';
+import { coord, pieceSymbol, sideLabel, type PieceType, type Project, type Side } from './model';
 import { ENGINE_NAMES } from './templates';
 import { asVisual, defaultRule, movementTemplate, type MovementTemplateId, type PieceRule, type VisualEvent } from './visual';
+import { AreaRules } from './AreaRules';
 import { SpecialMoves } from './SpecialMoves';
 import { TemplateShelf } from './piece-templates-ui';
 import './piece-inspector.css';
@@ -20,6 +21,7 @@ type Props = {
   type: string;
   side: Side;
   update: (project: Project) => void;
+  blocked?:ReadonlyMap<number,string>;
   onAI: () => void;
   onPlace: () => void;
   onHandSettings: () => void;
@@ -140,7 +142,23 @@ const templates: [MovementTemplateId,string,string][]=[
   ['rook','国际象棋车','横竖直走，不可越子'],
 ];
 
-function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSettings}:Props) {
+function BlockedList({project,blocked}:Pick<Props,'project'|'blocked'>) {
+  if (!blocked?.size) return null;
+  const {rows,cols}=project.board;
+  const groups=new Map<string,string[]>();
+  for (const [key,reason] of blocked) {
+    const label=coord({row:Math.floor(key/cols),col:key%cols},rows);
+    const cells=groups.get(reason)||[];
+    cells.push(label);
+    groups.set(reason,cells);
+  }
+  return <details className="vr-fold vr-blocked">
+    <summary><span aria-hidden="true">×</span>{blocked.size} 个受限落点<small>查看原因</small><ChevronRight size={14}/></summary>
+    {[...groups].map(([reason,cells])=><p key={reason}><b>{cells.join('、')}</b>　{reason}</p>)}
+  </details>;
+}
+
+function PieceEditor({project,type,side,blocked,update,onAI,onPlace,onPreview,onHandSettings}:Props) {
   const piece = project.pieceTypes.find(t=>t.id===type);
   const [editing,setEditing] = useState(piece?.name==='新棋子');
   const [showTemplates,setShowTemplates]=useState(false);
@@ -177,6 +195,7 @@ function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSett
       <button className="pi-action" title="在棋盘放置同类棋子" onClick={onPlace}>放置</button>
       <button className="pi-action pi-ai" title="让 AI 协助修改这个棋子" onClick={onAI}><Sparkles size={14}/>AI</button>
     </div>
+    <BlockedList project={project} blocked={blocked}/>
     {showTemplates&&!hex&&<div className="pi-templates" role="group" aria-label="经典走法">
       <p>点击复制移动和吃子规则，保留外观与触发器。</p>
       {templates.map(([id,name,note])=><button key={id} onClick={()=>{
@@ -193,8 +212,9 @@ function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSett
       return true;
     }}/>}
     {editing&&<Appearance side={side} project={project} piece={piece} onChange={patch=>update({...project,pieceTypes:project.pieceTypes.map(t=>t.id===type?{...t,...patch}:t)})}/>}
+    {!visual&&project.rules.engine==='xiangqi'&&<p className="pi-notice">编辑走法后将启用可视化规则，保留九宫、过河走法和将帅照面。</p>}
     {!visual&&project.rules.engine==='chess'&&<p className="pi-notice">编辑走法后将启用可视化规则，保留易位、吃过路兵和胜负判定。</p>}
-    {!visual&&project.rules.engine!=='chess'&&<p className="pi-notice">更改走法或触发器后，整局将从{ENGINE_NAMES[project.rules.engine]}切换为可视化规则，特殊规则需重新配置。</p>}
+    {!visual&&!['chess','xiangqi'].includes(project.rules.engine)&&<p className="pi-notice">更改走法或触发器后，整局将从{ENGINE_NAMES[project.rules.engine]}切换为可视化规则，特殊规则需重新配置。</p>}
     {side==='black'&&<p className="pi-notice">以下走法图向上代表{sideLabel(project,side)}的前进方向。</p>}
     <section>
       <RangeEditor key={revision} types={project.pieceTypes} board={project.board} caption="移动范围" clearFirstStep={firstStep?()=>updateRule({doubleStep:false}):undefined} hex={hex} icon={icon} range={rule.move} onChange={move=>updateRule({move})}/>
@@ -222,6 +242,8 @@ function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSett
         <button className="pi-link" onClick={onHandSettings}>手牌设置<ChevronRight size={13}/></button>
       </div>}
     </section>
+    <AreaRules project={project} type={type} rule={rule} icon={icon}
+      change={patch=>{onPreview('legal');updateRule(patch);}}/>
     <SpecialMoves project={project} type={type} icon={icon} moves={rule.specials||[]}
       save={specials=>{onPreview('legal');updateRule({specials});}}/>
     <TriggerEditor events={rule.events} type={type} project={project} onChange={events=>updateRule({events})}/>

@@ -7,6 +7,7 @@ export default function visualGame(project:Project, state:GameState, topology:Bo
   moves(): Move[];
   promotionOptions(move:Move): string[];
   evaluate(side: Side): number;
+  setupIssue():string|undefined;
   initial(): Required<Pick<RuleResult,'pieces'|'data'|'winner'|'turn'>>;
   targets(piece:Piece, preview?:'move'|'capture', blocked?:Map<number,string>): Map<number,{to:Cell;victim?:Piece}>;
 };

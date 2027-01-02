@@ -1,3 +1,35 @@
+.vr-fold {border-top:1px solid var(--s-line);padding:11px 0}
+.vr-fold summary {display:flex;align-items:center;gap:7px;min-height:26px;cursor:pointer;list-style:none;font-size:13px;font-weight:650}
+.vr-fold summary::-webkit-details-marker {display:none}
+.vr-fold summary svg {flex:none;color:var(--s-muted)}
+.vr-fold summary small {margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--s-muted);font-weight:500;max-width:55%}
+.vr-fold[open]>summary svg:last-child,.vr-entry [aria-expanded=true] svg {transform:rotate(90deg)}
+.vr-fold[open]>summary small {color:var(--s-accent)}
+.vr-condition {padding:9px 0 2px;display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.vr-condition .pi-note,.vr-condition .pi-range {margin:0}
+.vr-add {display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:10px}
+.vr-blocked {padding:5px 0 9px}
+.vr-blocked summary {font-size:12px;font-weight:500;color:var(--s-muted)}
+.vr-blocked summary span {color:#b66836;font-size:17px}
+.vr-blocked p {line-height:1.65;margin:6px 0;overflow-wrap:anywhere;color:var(--s-muted)}
+.vr-blocked b {color:var(--s-ink);font-weight:550}
+.cell .vr-cross {position:absolute;display:grid;place-items:center;color:#a24d2b;background:#fff9efda;border-radius:50%;width:31%;height:31%;font:bold clamp(11px,1.1vw,17px)/1 sans-serif;pointer-events:none;z-index:2}
+.cell .vr-cross.occupied {right:0;top:0}
+.vr-match .vr-options {border-left:2px solid var(--s-line);padding-left:12px;margin:8px 0 15px}
+.vr-match .vr-options details {border:0;padding:4px 0}
+.vr-match .vr-options summary {font-size:12px}
+.vr-match p.vr-error {color:#bd5649}
+.vr-placement {border:0;padding:4px 0}
+.vr-placement summary {font-size:12px}
+.vr-placement .pi-line,.vr-placement .pi-check {margin:8px 0}
+.vr-mask-scroll {overflow:auto;max-height:335px}
+.vr-mask {display:grid;margin:auto;border:1px solid var(--s-line);border-radius:7px;overflow:hidden}
+.piece-inspector .vr-mask button:not(.button) {
+  aspect-ratio:1;min-height:0;min-width:0;padding:0;border:0;border-radius:0;
+  box-shadow:inset 0 0 0 .5px var(--s-line)
+}
+.vr-mask button[aria-pressed=true]::after {content:'';width:30%;height:30%;border-radius:50%;background:var(--s-accent)}
+.vr-template + .vr-template {margin-top:8px}
 .vr-template {
   margin:20px 26px 0; padding:14px; border:1px solid var(--s-line); background:var(--s-tint); border-radius:10px;
   display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; color:var(--s-ink); font-size:14px;

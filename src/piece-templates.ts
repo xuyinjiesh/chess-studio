@@ -10,20 +10,30 @@ export type PieceTemplate = {
 };
 const storageKey = 'chess-studio-piece-templates-v1';
 
+function ranges(rule:PieceRule) {
+  return [rule.move,rule.capture,...(rule.conditional||[]).map(c=>c.range),...(rule.threats||[]).map(t=>t.range)];
+}
+
+function areas(rule:PieceRule) {
+  return [rule.zone,...(rule.conditional||[]).map(c=>c.when)];
+}
+
 // Templates carry data only. Never copy code, a game state or the source board.
 export function makeTemplate(source:Project, type:string, kind:TemplateKind):PieceTemplate {
   const project = validateProject(source);
   const piece = project.pieceTypes.find(t=>t.id===type);
   const rule = project.rules.visual?.pieces[type];
   if(!piece || !rule) throw new Error('仅可收藏可视化规则的棋子。');
-  if(kind==='movement') rule.events=[];
+  if(kind==='movement') {rule.events=[];delete rule.placement;}
   const typeIds = new Set(rule.events.flatMap(e=>[e.type,...(e.alternatives||[])]));
   for(const move of rule.specials||[]) typeIds.add(move.type);
-  for(const range of [rule.move,rule.capture]) {
+  for(const t of rule.threats||[]) typeIds.add(t.type);
+  for(const range of ranges(rule)) {
     typeIds.add(range.path?.type);
     for(const group of range.conditions||[]) for(const c of group.cells) typeIds.add(c.type);
   }
   const regionIds = new Set(rule.events.map(e=>e.region));
+  for(const a of areas(rule)) if(a&&'region' in a) regionIds.add(a.region);
   return {
     id:uid(), kind, name:piece.name || '未命名棋子', source:project.name, piece, rule,
     hex:project.board.pattern==='hex',
@@ -61,7 +71,9 @@ export function applyTemplate(project:Project, template:PieceTemplate, target?:s
   const spec = next.rules.visual!;
   const rule = structuredClone(template.rule);
   const remap = (ref:string) => ref===piece.id ? id : resolve(ref,template.types,project.pieceTypes,'棋子');
-  for(const range of [rule.move,rule.capture]) {
+  for(const t of rule.threats||[]) t.type=remap(t.type);
+  for(const a of areas(rule)) if(a&&'region' in a) a.region=resolve(a.region,template.regions,project.regions,'区域');
+  for(const range of ranges(rule)) {
     if(range.path?.type) range.path.type = remap(range.path.type);
     for(const group of range.conditions||[]) for(const c of group.cells) if(c.type) c.type=remap(c.type);
   }
@@ -72,7 +84,10 @@ export function applyTemplate(project:Project, template:PieceTemplate, target?:s
       if(event.alternatives) event.alternatives=event.alternatives.map(remap);
       if(event.region!==undefined) event.region=resolve(event.region,template.regions,project.regions,'区域');
     }
-  } else rule.events=spec.pieces[id].events;
+  } else {
+    rule.events=spec.pieces[id].events;
+    rule.placement=spec.pieces[id].placement;
+  }
   spec.pieces[id]=rule;
   return validateProject(next);
 }

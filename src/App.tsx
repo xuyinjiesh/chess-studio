@@ -735,7 +735,7 @@ export default function App(){
                 {state.history.length?<div className="move-list">{Array.from({length:Math.ceil(state.history.length/2)},(_,i)=><div key={i}><span>{i+1}.</span>{state.history.slice(i*2,i*2+2).map((m,j)=><span key={j}><i className={`side-dot ${m.side}`}/>{m.text}</span>)}</div>)}</div>:<p className="empty-history">暂无走子记录</p>}
               </>}
 
-            </div>:tab==='pieces'?<PieceInspector project={project} type={brush.type} side={brush.side} update={update} onAI={()=>openAI(brush.type)} onPlace={()=>setTool('place')} onPreview={previewRule} onHandSettings={openHandSettings}/>
+            </div>:tab==='pieces'?<PieceInspector project={project} blocked={blocked} type={brush.type} side={brush.side} update={update} onAI={()=>openAI(brush.type)} onPlace={()=>setTool('place')} onPreview={previewRule} onHandSettings={openHandSettings}/>
               :tab==='regions'||tab==='board'?<BoardInspector project={project} mode={tab} update={update} tool={tool} setTool={setTool} region={region} setRegion={setRegion}/>
               :<Inspector editPiece={type=>{
                 chooseBrush({type,side:brush.side});
@@ -759,6 +759,10 @@ export default function App(){
       <div className="vr-template">
         <div><strong>可视化国际象棋</strong><p>从标准开局开始，自由改编易位、吃过路兵和胜负条件。</p></div>
         <button className="button" onClick={()=>chooseTemplate(asVisual({...TEMPLATES[0],name:'国际象棋变体'}))}>使用可视化模板</button>
+      </div>
+      <div className="vr-template">
+        <div><strong>可视化中国象棋</strong><p>编辑九宫、过河走法、将帅照面和长将长捉判罚。</p></div>
+        <button className="button" onClick={()=>chooseTemplate(asVisual({...TEMPLATES[5],name:'中国象棋变体'}))}>使用中国象棋模板</button>
       </div>
       <div className="template-gallery">{[...CLASSIC_TEMPLATES,TEMPLATES[4]].map(t=><button key={t.id} onClick={()=>chooseTemplate(t)}><div><Board mini project={t} pieces={t.pieces}/></div><h3>{t.name}<ArrowUpRight size={16}/></h3><p>{t.description}</p><span>{TEMPLATE_TAGS[t.id]}</span></button>)}</div>
     </Modal>}

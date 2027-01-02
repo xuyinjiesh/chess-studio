@@ -171,6 +171,18 @@ async function checkBlocking(){
   await expect(hint(2,1)).toHaveAttribute('data-preview','capture');
   await expect.poll(async()=> (await draft()).rules.visual?.pieces.r.capture.conditions?.[0]?.cells[0].type).toBe('p');
   await expect.poll(async()=> (await draft()).rules.visual?.pieces.r.capture.path).toEqual({op:'eq',count:1});
+  // The screen is a black pawn on a nonstandard file before the river.
+  // Check the diagnostic, then allow just that square in this variant.
+  await button('开始试玩').click();
+  await expect(page.locator('.toast')).toContainText('不能摆在 b6');
+  await button('关闭提示').click();
+  await cell(4,1).press('Enter');
+  await page.locator('.vr-fold summary').filter({hasText:'活动区域'}).click();
+  await page.locator('.vr-placement summary').click();
+  const square=button('己方第5排第2列');
+  await expect(square).toHaveAttribute('aria-pressed','false');
+  await square.click();
+  await expect.poll(async()=>(await draft()).rules.visual.pieces.p.placement.cells.some(c=>c.row===4&&c.col===1)).toBe(true);
   const fixture=await draft();
   await button('开始试玩').click();
   await playCannon(count);

@@ -4,6 +4,7 @@ import { PieceIcon } from './Board';
 import type { GalleryEntry } from './gallery-format';
 import { coord, pieceSymbol, sameCell, sideLabel, type Cell, type GameState, type PieceType, type Project, type Side } from './model';
 import type { PieceRule, RangeRule } from './visual-schema';
+import { areaName } from './visual';
 import { rangePoint, rayAt, splitRange } from './range-map';
 import { editableRange, groupAt, midpointPreset } from './range-conditions';
 import { pieceBoxSides, returnsToHand } from './piece-box';
@@ -135,8 +136,10 @@ function OutcomeGuide({project}:{project:Project}) {
     <summary>胜负与和棋</summary>
     {m.royal&&<p>核心棋子为{typeName(project,m.royal)}。{m.protect!==false&&'禁止送将或直接吃掉核心棋子。'}{m.mate!==false&&'被将死判负。'}</p>}
     <p>{m.royal&&m.mate!==false?'其他':''}无合法行动时，{m.stuck==='lose'?'当前方负':m.stuck==='win'?'当前方胜':'和棋'}。</p>
-    {m.repeat&&<p>局面重复 {m.repeat} 次自动和棋。</p>}
-    {m.quiet&&<p>连续 {m.quiet} 回合未吃子{reset?'且未移动'+reset:''}时自动和棋。</p>}
+    {m.repeat&&<p>局面重复 {m.repeat} 次{m.pursuit?.warn?'时提醒，再循环一次裁决':'时裁决'}。
+      {m.pursuit?.check&&'单方长将判负。'}{m.pursuit?.chase&&'单方长捉判负。'}
+      {m.pursuit?.check&&m.pursuit.chase&&'优先判长将。'}其他情况和棋。</p>}
+    {m.quiet&&<p>连续 {m.quiet} 回合未吃子{reset?'且未移动'+reset:''}时自动和棋。{m.checkLimit!==undefined&&'每方最多计入 '+m.checkLimit+' 次将军。'}</p>}
     {m.material&&m.royal&&<p>子力不足时自动和棋。</p>}
   </details>;
 }
@@ -147,7 +150,17 @@ function VisualGuide({project,piece,rule,side}:{project:Project;piece:PieceType;
   return <div className="gr-visual">
     <RangeView project={project} source={rule.move} icon={iconFor(piece,side)} caption="移动范围" first={first}/>
     {rule.mode!=='same'&&rule.mode!=='none'&&<RangeView project={project} source={rule.capture} icon={iconFor(piece,side)} caption="吃子范围" jump={rule.mode==='jump'}/>}
+    {rule.conditional?.map((c,i)=><details key={'condition'+i}>
+      <summary>起点在{areaName(project,c.when)} · {{both:'移动和吃子',move:'仅移动',capture:'仅吃子'}[c.use]}</summary>
+      <RangeView project={project} source={c.range} icon={iconFor(piece,side)} caption="附加范围" jump={rule.mode==='jump'&&c.use==='capture'}/>
+    </details>)}
+    {rule.threats?.map((t,i)=><details key={'threat'+i}>
+      <summary>特殊威胁 · 敌方{typeName(project,t.type)}</summary>
+      <p>对方走完后，指定棋种不能留在威胁范围内。</p>
+      <RangeView project={project} source={t.range} icon={iconFor(piece,side)} caption="威胁范围"/>
+    </details>)}
     <div className="gr-notes">
+      {rule.zone&&<p>活动区域 · {areaName(project,rule.zone)}</p>}
       <strong>{modeLabels[rule.mode]}</strong>
       <p>图中向上代表己方前进方向，∞ 表示不限距离。</p>
       {project.rules.visual?.captureToHand&&hand&&rule.mode!=='none'&&<p>吃子后可转为己方手牌。</p>}

@@ -2,7 +2,7 @@
 import { horseSteps } from './range-map';
 import { createBoardTopology } from './board-geometry';
 import type { Cell, GameState, Piece, Project, Side } from './model';
-import type { MatchRules, SpecialMove, PieceRule, RangeRule, VisualSpec } from './visual-schema';
+import type { Area, ConditionalRange, Threat, MatchRules, SpecialMove, PieceRule, RangeRule, VisualSpec } from './visual-schema';
 import visualGame from './visual-runtime.js';
 import source from './visual-runtime.js?raw';
 
@@ -81,11 +81,52 @@ export function chessMatch():MatchRules {
     material:{single:['n','b'],sameColor:['b']}};
 }
 
+export function crossedRiver():ConditionalRange {
+  return {when:{kind:'away'},use:'both',range:range([0,4])};
+}
+
+export function facingLine(type:string):Threat {
+  return {type,range:range([2,6],24)};
+}
+
+export function xiangqiMatch():MatchRules {
+  return {royal:'k',protect:true,mate:true,stuck:'lose',setup:true,
+    repeat:3,quiet:50,checkLimit:10,material:{single:[],sameColor:[],passive:['a','b']},
+    pursuit:{check:true,chase:true,warn:true,exempt:['k','p'],homeSafe:['p'],attackers:['n','c'],priority:['r']}};
+}
+
+function xiangqiPlacement(type:string):PieceRule['placement'] {
+  const cells=(ranks:number[],files:number[])=>ranks.flatMap(row=>files.map(col=>({row,col})));
+  switch(type) {
+    case 'a': return {limit:2,cells:[...cells([0,2],[3,5]),{row:1,col:4}]};
+    case 'b': return {limit:2,cells:[...cells([0,4],[2,6]),...cells([2],[0,4,8])]};
+    case 'p': return {limit:5,homeFile:true,cells:[
+      ...cells([3,4],[0,2,4,6,8]),...cells([5,6,7,8,9],[0,1,2,3,4,5,6,7,8])]};
+    case 'n': case 'c': case 'r': return {limit:2};
+  }
+}
+
+export function areaName(project:Project,area?:Area) {
+  if (!area) return '不限';
+  if ('region' in area) {
+    const name=project.regions.find(r=>r.id===area.region)?.name || '未命名区域';
+    return (area.kind==='outside'?'避开':'')+name+(area.mirror?' · 镜像':'');
+  }
+  return {home:'己方半场',away:'对方半场',palace:'己方九宫'}[area.kind];
+}
+
 function keepMatch(match:MatchRules,ids:Set<string>):MatchRules {
   const result={...match};
   if (result.royal && !ids.has(result.royal)) delete result.royal;
   if (match.reset) result.reset=match.reset.filter(id=>ids.has(id));
+  if (match.pursuit) {
+    const p=match.pursuit;
+    const keep=(t:string)=>ids.has(t);
+    result.pursuit={...p,exempt:p.exempt.filter(keep),homeSafe:p.homeSafe.filter(keep),
+      attackers:p.attackers.filter(keep),priority:p.priority.filter(keep)};
+  }
   if (match.material) result.material={
+    ...(match.material.passive?{passive:match.material.passive.filter(id=>ids.has(id))}:{}),
     single:match.material.single.filter(id=>ids.has(id)),
     sameColor:match.material.sameColor.filter(id=>ids.has(id))
   };
@@ -93,6 +134,13 @@ function keepMatch(match:MatchRules,ids:Set<string>):MatchRules {
 }
 
 export function defaultRule(project:Project, type:string):PieceRule {
+  const rule=baseRule(project,type);
+  const placement=project.rules.engine==='xiangqi' && project.board.rows===10 && project.board.cols===9 &&
+    project.board.pattern!=='hex' && xiangqiPlacement(type);
+  return placement?{...rule,placement}:rule;
+}
+
+function baseRule(project:Project, type:string):PieceRule {
   const shape = project.pieceTypes.find(t=>t.id===type)?.shape;
   const hex = project.board.pattern === 'hex';
   const all = hex ? [0,1,2,3,4,5] : [0,1,2,3,4,5,6,7];
@@ -102,7 +150,11 @@ export function defaultRule(project:Project, type:string):PieceRule {
   const xiangqi = shape === 'xiangqi';
   switch (type) {
     case 'k':
-      if (xiangqi) rule.move = range(orthogonal);
+      if (xiangqi) {
+        rule.move = range(orthogonal);
+        rule.zone = {kind:'palace'};
+        rule.threats = [facingLine(type)];
+      }
       else if (project.rules.engine==='chess' && project.pieceTypes.some(t=>t.id==='r'))
         rule.specials=[castle(true,'r'),castle(false,'r')];
       rule.events.push({when:'death',effect:'lose'});
@@ -110,7 +162,10 @@ export function defaultRule(project:Project, type:string):PieceRule {
     case 'q': rule.move = range(all,24); break;
     case 'c': return {...movementTemplate(xiangqi?'cannon':'rook'),events:[]};
     case 'r': return {...movementTemplate('rook'),events:[]};
-    case 'a': rule.move = range(diagonal); break;
+    case 'a':
+      rule.move = range(diagonal);
+      if (xiangqi) rule.zone = {kind:'palace'};
+      break;
     case 'b':
       if (xiangqi) return {...movementTemplate('elephant'),events:[]};
       rule.move = range(diagonal,24);
@@ -118,7 +173,9 @@ export function defaultRule(project:Project, type:string):PieceRule {
     case 'n': return {...movementTemplate(xiangqi?'horse':'knight'),events:[]};
     case 'p':
       rule.move = range([2]);
-      if (!xiangqi) {
+      if (xiangqi) {
+        rule.conditional=[crossedRiver()];
+      } else {
         rule.doubleStep = true;
         if (project.rules.engine==='chess') rule.specials=[enPassant(type)];
         rule.mode = 'separate';
@@ -155,11 +212,15 @@ export function asVisual(project:Project, oldPattern = project.board.pattern):Pr
     const convertDirs=(dirs:number[])=>[...new Set(dirs.flatMap(i=>map[i]||[]))];
     return {...r,dirs:convertDirs(r.dirs),...(r.unlimited?{unlimited:convertDirs(r.unlimited)}:{})};
   }
+  const validArea=(a:Area)=>!('region' in a)||project.regions.some(r=>r.id===a.region);
   const pieces = Object.fromEntries(project.pieceTypes.map(({id}):[string,PieceRule]=>{
     if (!old || !Object.hasOwn(old.pieces,id)) return [id,defaultRule(project,id)];
     const rule = old.pieces[id];
     return [id,{
       ...rule,move:convert(rule.move),capture:convert(rule.capture),
+      ...(rule.zone&&!validArea(rule.zone)?{zone:undefined}:{}),
+      ...(rule.conditional?{conditional:rule.conditional.filter(c=>validArea(c.when)).map(c=>({...c,range:convert(c.range)}))}:{}),
+      ...(rule.threats?{threats:rule.threats.filter(t=>ids.has(t.type)).map(t=>({...t,range:convert(t.range)}))}:{}),
       ...(rule.specials?{specials:rule.specials.filter(s=>!s.type||ids.has(s.type))}:{}),
       events:rule.events.map(e=>{
         if (!e.alternatives) return e;
@@ -173,7 +234,8 @@ export function asVisual(project:Project, oldPattern = project.board.pattern):Pr
   }));
   const hand = (side:Side) => Object.fromEntries(Object.entries(old?.hands[side] || {}).filter(([id])=>ids.has(id)));
   const visual:VisualSpec = {pieces,hands:{white:hand('white'),black:hand('black')}};
-  const match=old?.match ?? (!old && project.rules.engine==='chess'?chessMatch():undefined);
+  const match=old?.match ?? (!old && project.rules.engine==='chess'?chessMatch():
+    !old && project.rules.engine==='xiangqi'?xiangqiMatch():undefined);
   if (match) visual.match=keepMatch(match,ids);
   if (old?.recall !== undefined) visual.recall = old.recall;
   if (old?.captureToHand !== undefined) visual.captureToHand = old.captureToHand;
@@ -198,6 +260,12 @@ export function visualTargets(project:Project,piece:Piece,mode:'move'|'capture'|
 
 export function visualHints(project:Project,piece:Piece,mode:'move'|'capture'|'legal'='move'):Cell[] {
   return Array.from(visualTargets(project,piece,mode).values(),target=>target.to);
+}
+
+export function visualSetupIssue(project:Project) {
+  if (!project.rules.visual?.match?.setup) return;
+  const state:GameState={pieces:project.pieces,turn:project.rules.firstTurn,winner:null,history:[],data:{}};
+  return visualGame(project,state,createBoardTopology(project.board)).setupIssue();
 }
 
 export function startVisual(project:Project,state:GameState):GameState {

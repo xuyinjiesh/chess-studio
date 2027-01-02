@@ -308,9 +308,19 @@ function HandSettings({project,update,setTool}: Pick<Props,'project'|'update'|'s
 function RegionSettings({project,update,tool,setTool,region,setRegion}: Props) {
   const {regions} = project;
   const current = regions.find(r=>r.id===region);
-  function addRegion(){
+  function addRegion(preset=''){
     const id=uid();
-    const item={id,name:'区域 '+(regions.length+1),tag:'special',cells:[],color:regionColors[regions.length%regionColors.length]};
+    const {rows,cols,holes=[]}=project.board;
+    const cells:Cell[]=[];
+    const left=Math.floor((cols-3)/2);
+    const top=preset.startsWith('上方');
+    if(preset) for(let row=0;row<rows;row++) for(let col=0;col<cols;col++){
+      const rank=top?row:rows-1-row;
+      const inZone=preset==='河界'?Math.abs(row-(rows-1)/2)<=.5:
+        preset.endsWith('九宫')?rank<3&&col>=left&&col<left+3:rank<rows/2;
+      if(inZone&&!holes.some(h=>h.row===row&&h.col===col)) cells.push({row,col});
+    }
+    const item={id,name:preset||'区域 '+(regions.length+1),tag:preset==='河界'?'river':'special',cells,color:regionColors[regions.length%regionColors.length]};
     update({...project,regions:[...regions,item]});
     setRegion(id);
     setTool('region');
@@ -326,7 +336,12 @@ function RegionSettings({project,update,tool,setTool,region,setRegion}: Props) {
   }
   return <>
     <section>
-      <h3>棋盘区域<button className="bi-link" disabled={regions.length>=32} onClick={addRegion}><Plus size={14}/>添加区域</button></h3>
+      <h3>棋盘区域<button className="bi-link" disabled={regions.length>=32} onClick={()=>addRegion()}><Plus size={14}/>添加区域</button></h3>
+      <label className="bi-field">区域预设<select aria-label="区域预设" disabled={regions.length>=32}
+        value="" onChange={e=>addRegion(e.target.value)}>
+        <option value="" disabled>选择并添加</option>
+        {['下方九宫','上方九宫','下方半场','上方半场','河界'].map(name=><option key={name}>{name}</option>)}
+      </select></label>
       {regions.length>0&&<div className="bi-regions">
         {regions.map(r=><button key={r.id} aria-pressed={r===current} onClick={()=>{setRegion(r.id);setTool('region');}}>
           <i style={{background:r.color}}/><span>{r.name||'未命名'}</span><small>{r.cells.length} 格</small>
@@ -345,7 +360,7 @@ function RegionSettings({project,update,tool,setTool,region,setRegion}: Props) {
           <button aria-label="删除区域" title="删除区域" onClick={removeRegion}><Trash2 size={14}/></button>
         </div>
         {tool==='region'&&<p>在棋盘上点击或拖动标记格子，从已标记处开始可擦除。</p>}
-      </div>:<p>添加区域并在棋盘上涂色，即可设置「进入区域」触发效果。</p>}
+      </div>:<p>绘制区域后，可用它限制棋子落点、添加条件走法或设置进入时的效果。</p>}
     </section>
     <HandSettings project={project} update={update} setTool={setTool}/>
   </>;

@@ -57,7 +57,25 @@ export type SpecialMove = {
   mirror?: boolean;
 };
 
+// Zones are relative to the acting side. Custom regions can stay absolute
+// or be reflected across the horizontal midline for the second player.
+export type Area = {kind:'home'|'away'|'palace'} |
+  {kind:'inside'|'outside';region:string;mirror?:boolean};
+export type ConditionalRange = {when:Area;use:'move'|'capture'|'both';range:RangeRule};
+export type Threat = {type:string;range:RangeRule};
+export type Pursuit = {
+  check:boolean;
+  chase:boolean;
+  exempt:string[];    // Ignore these pursuers
+  homeSafe:string[];  // Ignore these targets until they cross the midline
+  attackers:string[]; // These pursuers may chase defended priority targets
+  priority:string[];
+  warn?:boolean;
+};
 export type MatchRules = {
+  setup?:boolean;
+  pursuit?:Pursuit;
+  checkLimit?:number;
   royal?: string;
   protect?: boolean;
   mate?: boolean;
@@ -65,10 +83,17 @@ export type MatchRules = {
   repeat?: number;
   quiet?: number;
   reset?: string[];
-  material?: { single:string[]; sameColor:string[] };
+  material?: { single:string[]; sameColor:string[]; passive?:string[] };
 };
 
+// Relative ranks start at zero on the owner's back edge. These optional
+// constraints validate a setup only, never movement during play.
+export type Placement = {limit?:number;cells?:Cell[];homeFile?:boolean};
 export type PieceRule = {
+  placement?:Placement;
+  zone?:Area;
+  conditional?:ConditionalRange[];
+  threats?:Threat[];
   specials?: SpecialMove[];
   move: RangeRule;
   capture: RangeRule;
@@ -143,7 +168,7 @@ function readMatch(raw:unknown,types:Set<string>):MatchRules {
     if (typeof raw.royal!=='string'||!types.has(raw.royal)) throw new Error('核心棋子不存在。');
     match.royal=raw.royal;
   }
-  for (const k of ['protect','mate'] as const) {
+  for (const k of ['protect','mate','setup'] as const) {
     if (raw[k]===undefined) continue;
     if (typeof raw[k]!=='boolean') throw new Error('核心棋子保护设置无效。');
     match[k]=raw[k];
@@ -164,10 +189,22 @@ function readMatch(raw:unknown,types:Set<string>):MatchRules {
     if (!Array.isArray(ids)||ids.length>types.size||ids.some(id=>!types.has(id))) throw new Error('和棋条件中有未知棋种。');
     return [...new Set<string>(ids)];
   }
+  if (raw.checkLimit!==undefined) {
+    if (!integer(raw.checkLimit,0,200)) throw new Error('计入的将军次数应在 0–200 之间。');
+    match.checkLimit=raw.checkLimit;
+  }
+  if (raw.pursuit!==undefined) {
+    const p=raw.pursuit;
+    if (!object(p)||typeof p.check!=='boolean'||typeof p.chase!=='boolean'||
+        p.warn!==undefined&&typeof p.warn!=='boolean') throw new Error('重复局面判罚设置无效。');
+    match.pursuit={check:p.check,chase:p.chase,exempt:list(p.exempt),homeSafe:list(p.homeSafe),
+      attackers:list(p.attackers),priority:list(p.priority),...(p.warn!==undefined?{warn:p.warn}:{})};
+  }
   if (raw.reset!==undefined) match.reset=list(raw.reset);
   if (raw.material!==undefined) {
     if (!object(raw.material)) throw new Error('子力条件无效。');
-    match.material={single:list(raw.material.single),sameColor:list(raw.material.sameColor)};
+    match.material={single:list(raw.material.single),sameColor:list(raw.material.sameColor),
+      ...(raw.material.passive!==undefined?{passive:list(raw.material.passive)}:{})};
   }
   return match;
 }
@@ -255,6 +292,40 @@ function readRange(raw: unknown, hex: boolean, types: Set<string>): RangeRule {
   return result;
 }
 
+function readPlacement(raw:unknown):Placement {
+  if (!object(raw)) throw new Error('摆棋限制无效。');
+  const placement:Placement={};
+  if (raw.limit!==undefined) {
+    if (!integer(raw.limit,1,576)) throw new Error('摆棋数量上限应为 1–576 枚。');
+    placement.limit=raw.limit;
+  }
+  if (raw.homeFile!==undefined) {
+    if (typeof raw.homeFile!=='boolean') throw new Error('摆棋同列限制无效。');
+    placement.homeFile=raw.homeFile;
+  }
+  if (raw.cells!==undefined) {
+    if (!Array.isArray(raw.cells)||raw.cells.length>576) throw new Error('摆棋区域无效。');
+    const seen=new Set<number>();
+    placement.cells=raw.cells.map((c:unknown)=>{
+      if (!object(c)||!integer(c.row,0,23)||!integer(c.col,0,23)||seen.has(c.row*24+c.col))
+        throw new Error('摆棋位置无效或重复。');
+      seen.add(c.row*24+c.col);
+      return {row:c.row,col:c.col};
+    });
+  }
+  return placement;
+}
+
+function readArea(raw:unknown, regions:Set<string>):Area {
+  if (object(raw)) {
+    if (oneOf(raw.kind,'home','away','palace')) return {kind:raw.kind};
+    if (oneOf(raw.kind,'inside','outside') && typeof raw.region==='string' && regions.has(raw.region) &&
+        (raw.mirror===undefined||typeof raw.mirror==='boolean'))
+      return {kind:raw.kind,region:raw.region,...(raw.mirror!==undefined?{mirror:raw.mirror}:{})};
+  }
+  throw new Error('请为活动区域或条件走法选择已有区域。');
+}
+
 export function validateVisual(raw: unknown, types: Set<string>, regions: Set<string>, hex: boolean): VisualSpec {
   if (!object(raw) || !object(raw.pieces) || !object(raw.hands) || Object.keys(raw.pieces).length !== types.size)
     throw new Error('请为每种棋子配置可视化规则和双方手牌。');
@@ -287,7 +358,25 @@ export function validateVisual(raw: unknown, types: Set<string>, regions: Set<st
     });
     if (rule.specials!==undefined && (!Array.isArray(rule.specials)||rule.specials.length>16))
       throw new Error('每种棋子最多设置 16 个特殊走法。');
+    const extra:Partial<PieceRule>={};
+    if (rule.placement!==undefined) extra.placement=readPlacement(rule.placement);
+    if (rule.zone!==undefined) extra.zone=readArea(rule.zone,regions);
+    if (rule.conditional!==undefined) {
+      if (!Array.isArray(rule.conditional)||rule.conditional.length>16) throw new Error('每种棋子最多设置 16 个条件走法。');
+      extra.conditional=rule.conditional.map((c:unknown)=>{
+        if (!object(c)||!oneOf(c.use,'both','move','capture')) throw new Error('条件走法的用途无效。');
+        return {when:readArea(c.when,regions),use:c.use,range:readRange(c.range,hex,types)};
+      });
+    }
+    if (rule.threats!==undefined) {
+      if (!Array.isArray(rule.threats)||rule.threats.length>16) throw new Error('每种棋子最多设置 16 种威胁。');
+      extra.threats=rule.threats.map((t:unknown)=>{
+        if (!object(t)||typeof t.type!=='string'||!types.has(t.type)) throw new Error('请选择已有的威胁目标。');
+        return {type:t.type,range:readRange(t.range,hex,types)};
+      });
+    }
     return [id, {
+      ...extra,
       ...(rule.specials!==undefined ? {specials:rule.specials.map(s=>readSpecial(s,types))} : {}),
       move:readRange(rule.move,hex,types), capture:readRange(rule.capture,hex,types),
       mode:rule.mode, events, ...(rule.doubleStep !== undefined ? {doubleStep:rule.doubleStep} : {})
