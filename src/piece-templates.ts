@@ -17,7 +17,8 @@ export function makeTemplate(source:Project, type:string, kind:TemplateKind):Pie
   const rule = project.rules.visual?.pieces[type];
   if(!piece || !rule) throw new Error('仅可收藏可视化规则的棋子。');
   if(kind==='movement') rule.events=[];
-  const typeIds = new Set(rule.events.map(e=>e.type));
+  const typeIds = new Set(rule.events.flatMap(e=>[e.type,...(e.alternatives||[])]));
+  for(const move of rule.specials||[]) typeIds.add(move.type);
   for(const range of [rule.move,rule.capture]) {
     typeIds.add(range.path?.type);
     for(const group of range.conditions||[]) for(const c of group.cells) typeIds.add(c.type);
@@ -64,9 +65,11 @@ export function applyTemplate(project:Project, template:PieceTemplate, target?:s
     if(range.path?.type) range.path.type = remap(range.path.type);
     for(const group of range.conditions||[]) for(const c of group.cells) if(c.type) c.type=remap(c.type);
   }
+  for(const move of rule.specials||[]) if(move.type) move.type=remap(move.type);
   if(adding) {
     for(const event of rule.events) {
       if(event.type) event.type=remap(event.type);
+      if(event.alternatives) event.alternatives=event.alternatives.map(remap);
       if(event.region!==undefined) event.region=resolve(event.region,template.regions,project.regions,'区域');
     }
   } else rule.events=spec.pieces[id].events;

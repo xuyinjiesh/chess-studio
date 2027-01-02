@@ -117,8 +117,9 @@ export function challengeProgress(start: GameState, current: GameState, limit: n
 const saveKey = (entry: Edition) => 'chess-studio:gallery-play:1:' + galleryKey(entry);
 const maxSaveSize = 800_000;
 // Store one move per frame. Never re-run random or custom moves to reconstruct earlier boards.
-type Frame = Omit<GameState, 'history' | 'fenHistory' | 'pieces'> & {pieces: number[]};
+type Frame = Omit<GameState, 'history' | 'fenHistory' | 'pieces'> & {pieces: number[]; positionRange?: [number,number]};
 type PackedGame = Omit<SavedSession, 'frames'> & {
+  positionLog?: string[];
   dictionary: GameState['pieces']; frames: Frame[]; history: GameState['history']; fenHistory?: string[]; steps: number;
 };
 
@@ -136,11 +137,31 @@ function pack(session: SavedSession): PackedGame {
     placements.set(token,index);
     return index;
   };
+  // A visual game appends at most one repetition key per step. Share
+  // overlapping history across snapshots, including undo and redo frames.
+  const positionLog:string[]=[];
+  function packFrame({pieces,turn,winner,data,fen}:GameState):Frame {
+    const frame:Frame={pieces:pieces.map(packPiece),turn,winner,data,fen};
+    const visual=data.visual as {positions?:unknown}|undefined;
+    const keys=visual?.positions;
+    if (!Array.isArray(keys)||!keys.length||keys.length>4097||!keys.every(k=>typeof k==='string')) return frame;
+    const previous=positionLog.length-keys.length;
+    const same=previous>=0 && keys.every((k,i)=>k===positionLog[previous+i]);
+    if (!same) {
+      const offset=previous+1;
+      if (offset>=0 && keys.every((k,i)=>i===keys.length-1 || k===positionLog[offset+i]))
+        positionLog.push(keys[keys.length-1]);
+      else positionLog.push(...keys);
+    }
+    frame.positionRange=[positionLog.length-keys.length,positionLog.length];
+    frame.data={...data,visual:{...visual,positions:undefined}};
+    return frame;
+  }
+  const frames=session.frames.map(packFrame);
   return {
-    ...session, dictionary,
+    ...session, dictionary, frames, ...(positionLog.length?{positionLog}:{}),
     steps: session.frames[session.cursor].history.length,
     history: end.history, fenHistory: end.fenHistory,
-    frames: session.frames.map(({pieces, turn, winner, data, fen}) => ({pieces:pieces.map(packPiece), turn, winner, data, fen})),
   };
 }
 
@@ -185,7 +206,17 @@ export function loadSession(entry: Edition, project: Project, id?: string): Save
   const states = frames.map((frame, index) => {
     const moves = checked.slice(0, index);
     const pieces = frame.pieces.map(key => dictionary[key]);
-    return validateState(project, {...frame, pieces, history:moves, fenHistory:fenHistory?.slice(0,index+1)}, moves);
+    let data=frame.data;
+    if (frame.positionRange!==undefined) {
+      const log=packed.positionLog;
+      if (!Array.isArray(log)||!Array.isArray(frame.positionRange)||!data?.visual||typeof data.visual!=='object') throw invalid();
+      const [start,end]=frame.positionRange;
+      if (!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<=start||end>log.length||end-start>4097) throw invalid();
+      const positions=log.slice(start,end);
+      if (!positions.every(k=>typeof k==='string')) throw invalid();
+      data={...data,visual:{...data.visual,positions}};
+    }
+    return validateState(project, {...frame, data, pieces, history:moves, fenHistory:fenHistory?.slice(0,index+1)}, moves);
   });
   return { id: packed.id, frames: states, cursor, options, paused };
 }

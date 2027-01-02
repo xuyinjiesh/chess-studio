@@ -11,6 +11,7 @@ import { CostumeEditor } from './CostumeEditor';
 import { pieceSymbol, sideLabel, type PieceType, type Project, type Side } from './model';
 import { ENGINE_NAMES } from './templates';
 import { asVisual, defaultRule, movementTemplate, type MovementTemplateId, type PieceRule, type VisualEvent } from './visual';
+import { SpecialMoves } from './SpecialMoves';
 import { TemplateShelf } from './piece-templates-ui';
 import './piece-inspector.css';
 
@@ -52,12 +53,15 @@ function TriggerEditor({events,type,project,onChange}:{
     {!events.length&&<p className="pi-note">例如，吃子后再次行动，或到达底线时升变。</p>}
     {events.length>1&&<p className="pi-note">同时触发时，按从上到下的顺序执行。</p>}
     {events.map((event,i)=>{
+      const selected = event.type ? [event.type,...(event.alternatives||[])] : [];
+      const automatic = event.when==='start'||event.when==='death';
       const change = (patch:Partial<VisualEvent>) => {
         const e = {...event,...patch};
         if(e.when==='enter') e.region ??= project.regions[0]?.id;
         else delete e.region;
         if(e.effect==='promote') e.type ??= promotionTargets[0]?.id;
         else delete e.type;
+        if(e.effect!=='promote'||e.when==='start'||e.when==='death'||!e.alternatives?.length) delete e.alternatives;
         onChange(events.map((old,j)=>j===i?e:old));
       };
       return <div key={i} className="pi-event">
@@ -82,9 +86,21 @@ function TriggerEditor({events,type,project,onChange}:{
             {name}{id==='promote'&&!promotionTargets.length?'（请先添加其他棋子）':''}
           </option>)}
         </select></label>
-        {event.effect==='promote'&&<label>为<select aria-label="升变目标" value={event.type} onChange={e=>change({type:e.target.value})}>
-          {project.pieceTypes.filter(t=>t.id!==type||t.id===event.type).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
-        </select></label>}
+        {event.effect==='promote'&&<>
+          <p className="pi-note">升变目标 · {automatic?'此触发时机仅支持自动升变':selected.length>1?'玩家从 '+selected.length+' 种中选一':'单选自动升变，多选由玩家决定'}</p>
+          <div className="promotion-grid" role="group" aria-label="升变目标">
+            {project.pieceTypes.filter(t=>t.id!==type||selected.includes(t.id)).map(t=>{
+              const active=selected.includes(t.id);
+              return <button key={t.id} aria-label={t.name} aria-pressed={active} disabled={active&&selected.length===1} onClick={()=>{
+                const [first,...rest]=automatic?[t.id]:active?selected.filter(id=>id!==t.id):[...selected,t.id];
+                change({type:first,alternatives:rest});
+              }}>
+                <PieceIcon type={t.id} shape={t.shape} costume={t.costume} symbol={pieceSymbol(t,'white')} side={t.neutral?'neutral':'white'}/>
+                <span>{t.name}</span>{active&&<b aria-hidden="true">✓</b>}
+              </button>;
+            })}
+          </div>
+        </>}
         {event.effect==='again'&&<p className="pi-note">增加一次己方行动，额外行动不能连续触发。</p>}
         {returnsToHand(event)&&<p className="pi-note">{
           !pieceBoxSides(project).length?'此效果已暂停，请在「区域与手牌」添加棋盒。'
@@ -177,11 +193,12 @@ function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSett
       return true;
     }}/>}
     {editing&&<Appearance side={side} project={project} piece={piece} onChange={patch=>update({...project,pieceTypes:project.pieceTypes.map(t=>t.id===type?{...t,...patch}:t)})}/>}
-    {!visual&&<p className="pi-notice">更改走法或触发器后，整局将从{ENGINE_NAMES[project.rules.engine]}切换为可视化规则，特殊规则需重新配置。</p>}
+    {!visual&&project.rules.engine==='chess'&&<p className="pi-notice">编辑走法后将启用可视化规则，保留易位、吃过路兵和胜负判定。</p>}
+    {!visual&&project.rules.engine!=='chess'&&<p className="pi-notice">更改走法或触发器后，整局将从{ENGINE_NAMES[project.rules.engine]}切换为可视化规则，特殊规则需重新配置。</p>}
     {side==='black'&&<p className="pi-notice">以下走法图向上代表{sideLabel(project,side)}的前进方向。</p>}
     <section>
       <RangeEditor key={revision} types={project.pieceTypes} board={project.board} caption="移动范围" clearFirstStep={firstStep?()=>updateRule({doubleStep:false}):undefined} hex={hex} icon={icon} range={rule.move} onChange={move=>updateRule({move})}/>
-      {!hex&&(type==='p'||rule.doubleStep)&&rule.move.dirs.includes(2)&&<label className="pi-check pi-double"><input type="checkbox" checked={!!firstStep}
+      {!hex&&rule.move.dirs.includes(2)&&<label className="pi-check pi-double"><input type="checkbox" checked={!!firstStep}
         onChange={e=>updateRule({doubleStep:e.target.checked,move:{...rule.move,skip:rule.move.skip?.filter(c=>c.row!==-2||c.col!==0)}})}/>从己方第二排首次移动可前进两格</label>}
     </section>
     <section>
@@ -205,6 +222,8 @@ function PieceEditor({project,type,side,update,onAI,onPlace,onPreview,onHandSett
         <button className="pi-link" onClick={onHandSettings}>手牌设置<ChevronRight size={13}/></button>
       </div>}
     </section>
+    <SpecialMoves project={project} type={type} icon={icon} moves={rule.specials||[]}
+      save={specials=>{onPreview('legal');updateRule({specials});}}/>
     <TriggerEditor events={rule.events} type={type} project={project} onChange={events=>updateRule({events})}/>
     {pending&&<Modal title="切换到可视化规则？" onClose={()=>setPending(undefined)}>
       <div className="modal-body">

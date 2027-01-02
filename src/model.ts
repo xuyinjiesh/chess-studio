@@ -21,7 +21,7 @@ export interface Project {
   rules: { engine: Engine; code: string; winLength: number; firstTurn: Side; visual?: VisualSpec };
   ui: { handSides?: Side[]; handLayout?: 'right' | 'left' | 'sides' | 'rows'; accent: string; showHints: boolean; showHistory: boolean; sideLabels?: Record<Side, string>; sideColors?: Record<Side, string> };
 }
-export type Move = { from?: Cell; to: Cell; promotion?: 'q' | 'r' | 'b' | 'n'; action?: string };
+export type Move = { from?: Cell; to: Cell; visualPromotion?: string; promotion?: 'q' | 'r' | 'b' | 'n'; action?: string };
 export type MoveRecord = { text: string; side: Side; from?: Cell; to: Cell };
 export interface GameState {
   pieces: Piece[];

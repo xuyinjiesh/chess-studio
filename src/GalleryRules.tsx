@@ -107,6 +107,40 @@ function iconFor(piece:PieceType,side:Side){
   return <PieceIcon costume={piece.costume} type={piece.id} shape={piece.shape} symbol={pieceSymbol(piece,side)} side={piece.neutral?'neutral':side}/>;
 }
 
+function SpecialGuide({project,rule}:{project:Project;rule:PieceRule}) {
+  const describe=(c:Cell)=>{
+    if (project.board.pattern==='hex') return 'q '+c.col+' r '+c.row;
+    const col=c.col?(c.col>0?'右':'左')+Math.abs(c.col):'';
+    const row=c.row?(c.row<0?'前':'后')+Math.abs(c.row):'';
+    return col+row||'原点';
+  };
+  return rule.specials?.map((s,i)=>{
+    const conditions=[
+      s.rank&&'己方第 '+s.rank+' 排',s.file&&'从左第 '+s.file+' 列',
+      s.first&&'自身未移动',s.partnerFirst&&'关联棋子未移动',
+      s.last&&'关联棋子上一步从'+describe(s.last)+'移来',
+      s.clear&&'沿途无阻挡',s.safe&&'起点、经过格和终点均安全',s.mirror&&'左右均可'
+    ].filter(Boolean);
+    return <p key={i}><strong>{s.name}</strong> · 移至{describe(s.to)}空格
+      {s.at&&'，'+(s.kind==='link'?'联动':'吃掉')+describe(s.at)+'的'+(s.kind==='link'?'己方':'敌方')+(typeName(project,s.type)||'棋子')}
+      {s.bring&&'至'+describe(s.bring)}。{conditions.join('、')}</p>;
+  });
+}
+
+function OutcomeGuide({project}:{project:Project}) {
+  const m=project.rules.visual?.match;
+  if (!m) return null;
+  const reset=m.reset?.map(id=>typeName(project,id)).join('、');
+  return <details>
+    <summary>胜负与和棋</summary>
+    {m.royal&&<p>核心棋子为{typeName(project,m.royal)}。{m.protect!==false&&'禁止送将或直接吃掉核心棋子。'}{m.mate!==false&&'被将死判负。'}</p>}
+    <p>{m.royal&&m.mate!==false?'其他':''}无合法行动时，{m.stuck==='lose'?'当前方负':m.stuck==='win'?'当前方胜':'和棋'}。</p>
+    {m.repeat&&<p>局面重复 {m.repeat} 次自动和棋。</p>}
+    {m.quiet&&<p>连续 {m.quiet} 回合未吃子{reset?'且未移动'+reset:''}时自动和棋。</p>}
+    {m.material&&m.royal&&<p>子力不足时自动和棋。</p>}
+  </details>;
+}
+
 function VisualGuide({project,piece,rule,side}:{project:Project;piece:PieceType;rule:PieceRule;side:Side}){
   const first=project.board.pattern!=='hex'&&rule.doubleStep&&rule.move.dirs.includes(2)&&!rule.move.skip?.some(c=>c.row===-2&&!c.col);
   const hand=pieceBoxSides(project).includes(side);
@@ -117,8 +151,9 @@ function VisualGuide({project,piece,rule,side}:{project:Project;piece:PieceType;
       <strong>{modeLabels[rule.mode]}</strong>
       <p>图中向上代表己方前进方向，∞ 表示不限距离。</p>
       {project.rules.visual?.captureToHand&&hand&&rule.mode!=='none'&&<p>吃子后可转为己方手牌。</p>}
+      <SpecialGuide project={project} rule={rule}/>
       {rule.events.map((event,i)=><p className="gr-trigger" key={i}><Zap size={14}/><span>
-        {eventLabels[event.when]}{event.when==='enter'?'「'+project.regions.find(r=>r.id===event.region)?.name+'」':''} → {effectLabels[event.effect]}{typeName(project,event.type)}
+        {eventLabels[event.when]}{event.when==='enter'?'「'+project.regions.find(r=>r.id===event.region)?.name+'」':''} → {effectLabels[event.effect]}{typeName(project,event.type)}{event.alternatives?.map(id=>' / '+typeName(project,id)).join('')}{event.alternatives?'（任选其一）':''}
         {event.when==='death'&&event.effect==='promote'?'并返回手牌':''}
         {returnsToHand(event)&&!hand?'（未开启棋盒）':''}
       </span></p>)}
@@ -126,13 +161,14 @@ function VisualGuide({project,piece,rule,side}:{project:Project;piece:PieceType;
   </div>;
 }
 
-function Instructions({entry}:{entry:GalleryEntry}){
+function Instructions({entry,project}:{entry:GalleryEntry;project:Project}){
   const [query,setQuery]=useState('');
   const [text,...extras]=entry.instructions.split('技能图鉴：');
   const skills=extras.join('技能图鉴：').trim().split(/\n+/).filter(Boolean);
   const matches=skills.filter(line=>line.includes(query.trim()));
   return <article className="gr-description">
     {text.trim().split(/\n+/).map((line,i)=><p key={i}>{line}</p>)}
+    <OutcomeGuide project={project}/>
     {skills.length>0&&<details><summary>技能图鉴 · {skills.length}</summary>
       <input type="search" aria-label="搜索技能" placeholder="搜索技能名称或效果" value={query} onChange={e=>setQuery(e.target.value)}/>
       {matches.map((skill,i)=><p key={i}>{skill}</p>)}
@@ -165,7 +201,7 @@ export function GalleryRules({entry,project,state,selected,onSelect,onCopy,panel
       <button aria-pressed={!showPieces} onClick={()=>{setShowPieces(false);onSelect?.();}}><BookOpen size={16}/>玩法介绍</button>
       <button aria-pressed={showPieces} onClick={()=>{if(!showPieces)choose(piece);setShowPieces(true);}}><Crown size={16}/>棋子图鉴</button>
     </nav>}
-    {(panel?panel==='rules':!showPieces)?<Instructions entry={entry}/>:<article>
+    {(panel?panel==='rules':!showPieces)?<Instructions entry={entry} project={project}/>:<article>
       {project.pieceTypes.length>12&&<input aria-label="搜索棋子" placeholder="搜索棋子" type="search" value={query} onChange={e=>setQuery(e.target.value)}/>}
       <div className="gr-pieces" role="group" aria-label="选择棋子">
         {matches.map(t=><button key={t.id} aria-pressed={t.id===piece.id} onClick={()=>choose(t)}>

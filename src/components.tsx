@@ -1,3 +1,4 @@
+import { MatchEditor } from './MatchEditor';
 import { asVisual, isVisual } from './visual';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { X, Sparkles, Settings2, Code2, ShieldCheck } from 'lucide-react';
@@ -13,7 +14,7 @@ export function Toggle({label,checked,onChange,description}:{label:string;checke
   return <label className="toggle-row"><span>{label}{description&&<small>{description}</small>}</span><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span className="switch"/></label>;
 }
 export type Tab = 'board'|'pieces'|'regions'|'rules'|'ui';
-export function Inspector({tab,project,update,openCode,toast}:{tab:'rules'|'ui';project:Project;update:(p:Project)=>void;openCode:()=>void;toast:(s:string)=>void}){
+export function Inspector({tab,project,update,openCode,toast,editPiece}:{editPiece:(id:string)=>void;tab:'rules'|'ui';project:Project;update:(p:Project)=>void;openCode:()=>void;toast:(s:string)=>void}){
   const {rules,board}=project;
   function chooseEngine(value:string){
     if (value==='visual') {
@@ -38,7 +39,8 @@ export function Inspector({tab,project,update,openCode,toast}:{tab:'rules'|'ui';
       </select></label>
       <label className="field-label">先手阵营<select value={rules.firstTurn} onChange={e=>update({...project,rules:{...rules,firstTurn:e.target.value as Side}})}>{(['white','black'] as const).map(side=><option key={side} value={side}>{sideLabel(project,side)}先手</option>)}</select></label>
       {rules.engine==='gomoku'&&<label className="field-label">连线获胜数量<select value={rules.winLength} onChange={e=>update({...project,rules:{...rules,winLength:Number(e.target.value)}})}>{Array.from({length:22},(_,i)=><option key={i}>{i+3}</option>)}</select></label>}
-      <div className="info-note"><ShieldCheck size={16}/><p>{isVisual(project)?'在棋盘选中棋子，修改该类型的移动、吃子和触发效果。进入「区域与手牌」增删棋盒，设置吃子转为己方手牌。':rules.engine==='custom'?'脚本在隔离沙箱中运行。编辑棋子走法后将切换到可视化规则。':'当前使用内置规则。编辑棋子走法会切换至可视化规则，内置的特殊判定不再生效。'}</p></div>
+      {isVisual(project)&&<MatchEditor project={project} update={update} editPiece={editPiece}/>}
+      <div className="info-note"><ShieldCheck size={16}/><p>{isVisual(project)?'选中棋子可编辑走法、升变和联动效果。棋盒设置在「区域与手牌」。':rules.engine==='chess'?'启用可视化规则后，可分别修改王车易位、吃过路兵、升变和胜负判定。':rules.engine==='custom'?'脚本在隔离沙箱中运行。编辑棋子走法后将切换到可视化规则。':'当前使用内置规则。编辑棋子走法会切换至可视化规则，内置的特殊判定不再生效。'}</p></div>
       {!isVisual(project)&&<button className="button full" onClick={()=>chooseEngine('visual')}><Settings2 size={16}/>启用可视化规则</button>}
       <div className="inspector-divider"/>
       <div className="section-caption">高级设置</div>

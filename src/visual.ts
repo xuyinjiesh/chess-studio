@@ -2,7 +2,7 @@
 import { horseSteps } from './range-map';
 import { createBoardTopology } from './board-geometry';
 import type { Cell, GameState, Piece, Project, Side } from './model';
-import type { PieceRule, RangeRule, VisualSpec } from './visual-schema';
+import type { MatchRules, SpecialMove, PieceRule, RangeRule, VisualSpec } from './visual-schema';
 import visualGame from './visual-runtime.js';
 import source from './visual-runtime.js?raw';
 
@@ -58,6 +58,40 @@ export function movementTemplate(id:MovementTemplateId):Pick<PieceRule,'move'|'c
   return {move,capture,mode:id==='cannon'?'separate':'same',doubleStep:false};
 }
 
+// These presets only emit editable data. No engine branch depends on a
+// template name, an international chess piece ID or the size of its board.
+export function castle(short:boolean, type?:string):SpecialMove {
+  const d=short?1:-1;
+  return {
+    name:short?'短易位':'长易位',kind:'link',rank:1,file:5,
+    to:{row:0,col:2*d},at:{row:0,col:short?3:-4},bring:{row:0,col:d},
+    ...(type?{type}:{}),first:true,partnerFirst:true,clear:true,safe:true
+  };
+}
+
+export function enPassant(type:string):SpecialMove {
+  return {
+    name:'吃过路兵',kind:'take',rank:5,type,mirror:true,
+    to:{row:-1,col:1},at:{row:0,col:1},last:{row:-2,col:1}
+  };
+}
+
+export function chessMatch():MatchRules {
+  return {royal:'k',protect:true,mate:true,stuck:'draw',repeat:3,quiet:50,reset:['p'],
+    material:{single:['n','b'],sameColor:['b']}};
+}
+
+function keepMatch(match:MatchRules,ids:Set<string>):MatchRules {
+  const result={...match};
+  if (result.royal && !ids.has(result.royal)) delete result.royal;
+  if (match.reset) result.reset=match.reset.filter(id=>ids.has(id));
+  if (match.material) result.material={
+    single:match.material.single.filter(id=>ids.has(id)),
+    sameColor:match.material.sameColor.filter(id=>ids.has(id))
+  };
+  return result;
+}
+
 export function defaultRule(project:Project, type:string):PieceRule {
   const shape = project.pieceTypes.find(t=>t.id===type)?.shape;
   const hex = project.board.pattern === 'hex';
@@ -69,6 +103,8 @@ export function defaultRule(project:Project, type:string):PieceRule {
   switch (type) {
     case 'k':
       if (xiangqi) rule.move = range(orthogonal);
+      else if (project.rules.engine==='chess' && project.pieceTypes.some(t=>t.id==='r'))
+        rule.specials=[castle(true,'r'),castle(false,'r')];
       rule.events.push({when:'death',effect:'lose'});
       break;
     case 'q': rule.move = range(all,24); break;
@@ -84,9 +120,11 @@ export function defaultRule(project:Project, type:string):PieceRule {
       rule.move = range([2]);
       if (!xiangqi) {
         rule.doubleStep = true;
+        if (project.rules.engine==='chess') rule.specials=[enPassant(type)];
         rule.mode = 'separate';
         rule.capture = range([1,3]);
-        if (project.pieceTypes.some(t=>t.id==='q')) rule.events.push({when:'edge',effect:'promote',type:'q'});
+        const [first,...rest] = ['q','r','b','n'].filter(id=>project.pieceTypes.some(t=>t.id===id));
+        if (first) rule.events.push({when:'edge',effect:'promote',type:first,...(rest.length?{alternatives:rest}:{})});
       }
       break;
   }
@@ -122,13 +160,21 @@ export function asVisual(project:Project, oldPattern = project.board.pattern):Pr
     const rule = old.pieces[id];
     return [id,{
       ...rule,move:convert(rule.move),capture:convert(rule.capture),
-      events:rule.events.filter(e =>
+      ...(rule.specials?{specials:rule.specials.filter(s=>!s.type||ids.has(s.type))}:{}),
+      events:rule.events.map(e=>{
+        if (!e.alternatives) return e;
+        const {alternatives,...base}=e;
+        const [type,...rest]=[e.type!,...alternatives].filter(t=>ids.has(t));
+        return {...base,type,...(rest.length?{alternatives:rest}:{})};
+      }).filter(e =>
         (e.effect!=='promote' || e.type && ids.has(e.type)) &&
         (e.when!=='enter' || project.regions.some(r=>r.id===e.region)))
     }];
   }));
   const hand = (side:Side) => Object.fromEntries(Object.entries(old?.hands[side] || {}).filter(([id])=>ids.has(id)));
   const visual:VisualSpec = {pieces,hands:{white:hand('white'),black:hand('black')}};
+  const match=old?.match ?? (!old && project.rules.engine==='chess'?chessMatch():undefined);
+  if (match) visual.match=keepMatch(match,ids);
   if (old?.recall !== undefined) visual.recall = old.recall;
   if (old?.captureToHand !== undefined) visual.captureToHand = old.captureToHand;
   if (old?.infinite) visual.infinite = {

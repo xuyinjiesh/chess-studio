@@ -28,16 +28,20 @@ ${visualGuide}`,`当前项目：${JSON.stringify(design)}\n设计要求：${prom
 export function ruleContext(project:Project){
   return {board:{...project.board,drawing:undefined},pieceTypes:project.pieceTypes.map(t=>({...t,costume:undefined}))};
 }
-export const visualGuide=`PieceRule 为 {move:RangeRule,capture:RangeRule,mode:"same"|"separate"|"none"|"ranged"|"jump",doubleStep?:boolean,events:Event[]}。吃子模式依次为同移动、独立、不吃、远程、跳吃。RangeRule 为 {dirs:number[],distance:1至24,jump:boolean,offsets:Cell[],unlimited?:number[],skip?:Cell[],homeHalf?:boolean,path?:Path,conditions?:Condition[]}。distance=24 表示无限格，unlimited 可以在有限走法上叠加无限格方向，skip 排除相对落点但不影响路径阻挡。方向从东逆时针编号，方格0至7，六角0至5。Cell 为相对起点的 {row,col}，不能全零，六角采用轴坐标 r 和 q，黑方自动旋转180度。offsets 指额外跳点，homeHalf 限制落点在己方半场。
+export const visualGuide=`PieceRule 为 {move:RangeRule,capture:RangeRule,mode:"same"|"separate"|"none"|"ranged"|"jump",doubleStep?:boolean,specials?:SpecialMove[],events:Event[]}。吃子模式依次为同移动、独立、不吃、远程、跳吃。RangeRule 为 {dirs:number[],distance:1至24,jump:boolean,offsets:Cell[],unlimited?:number[],skip?:Cell[],homeHalf?:boolean,path?:Path,conditions?:Condition[]}。distance=24 表示无限格，unlimited 可以在有限走法上叠加无限格方向，skip 排除相对落点但不影响路径阻挡。方向从东逆时针编号，方格0至7，六角0至5。Cell 为相对起点的 {row,col}，不能全零，六角采用轴坐标 r 和 q，黑方自动旋转180度。offsets 指额外跳点，homeHalf 限制落点在己方半场。
 沿线默认 jump=false 遇子即停，true 可越子。Path 为 {op:"eq"|"min"|"max",count:0至22,side?:"friend"|"enemy",type?:棋种ID}，优先于 jump。统计起点与终点之间所有棋子数，分别表示恰好、至少、至多。指定阵营或棋种则每枚途经棋子都必须匹配。中国象棋炮用 separate，移动和吃子均横竖无限格 [0,2,4,6] 且 jump=false，只有 capture 设 path:{op:"eq",count:1}。
 Condition 为 {to:Cell,any?:boolean,cells:[{row,col,kind:"empty"|"occupied"|"friend"|"enemy"|"type"|"notType",type?:棋种ID}]}。to 为落点，cells 为相对起点的其他条件格，type 或 notType 必须指定已有棋种。默认全部成立，any=true 时任一成立即可。各落点不重复，每组1–64格，同一范围总共最多512格。马步用八个偏移(±1,±2)或(±2,±1)，中国象棋马每个落点添加长轴第一格 empty 条件，国际象棋马无此限制。中国象棋象用四个(±2,±2)偏移，各落点添加斜向中点 empty 条件，homeHalf=true。
-Event 为 {when:"start"|"move"|"capture"|"death"|"enter"|"edge"|"deploy",effect:"again"|"promote"|"hand"|"win"|"lose",region?:进入区域ID,type?:升变目标类型ID}。只返回 JSON。`;
+可视化对局判定 rules.visual.match 可选 {royal?:核心棋种ID,protect?:禁止送将与直接吃核心,mate?:将死判负,stuck?:"draw"|"lose"|"win",repeat?:重复次数2至99,quiet?:未吃子回合数1至200,reset?:移动后清零quiet的棋种ID数组,material?:{single:仅剩一枚即和棋的棋种ID数组,sameColor:仅剩同色格即和棋的棋种ID数组}}。
+SpecialMove 为 {name:走法名称,kind:"move"额外移动|"link"双棋联动|"take"异位吃子,to:自身落点,at?:关联棋子位置,type?:关联棋种ID,bring?:联动棋子落点,last?:关联棋子上一手的起点,rank?:从己方算第几排,file?:从左第几列,first?:自身未动,partnerFirst?:关联子未动,clear?:沿途为空,safe?:起途终点均安全,mirror?:左右镜像}。to、at、bring、last 为以行动棋子起点为原点的 Cell。方格特殊走法仅翻转黑方行，列不变。link 必须有 at 和 bring，take 必须有 at。除非用户要求移除，保留原有 specials 和 match，删除特殊走法时返回 specials:[]。
+Event 为 {when:"start"|"move"|"capture"|"death"|"enter"|"edge"|"deploy",effect:"again"|"promote"|"hand"|"win"|"lose",region?:进入区域ID,type?:升变目标类型ID,alternatives?:其他可选升变目标ID数组（不重复且不包含type，仅主动走子时可用，国际象棋兵用type为q和alternatives为["r","b","n"]）}。只返回 JSON。`;
 
 export async function generatePieceRule(prompt:string,current:Project,type:string,settings:AISettings,signal:AbortSignal){
   const base=asVisual(current), spec=base.rules.visual!;
   if(!Object.hasOwn(spec.pieces,type))throw new Error('找不到所选棋子。');
-  const context={type,rule:spec.pieces[type],...ruleContext(current),regions:current.regions};
+  const context={type,rule:spec.pieces[type],match:spec.match,...ruleContext(current),regions:current.regions};
   const result=await requestJSON(settings,signal,'只修改选中棋子的规则，返回单个完整 PieceRule，保留未提及的能力，无需代码。'+visualGuide,JSON.stringify({context,prompt}));
+  if(result && typeof result==='object' && result.specials===undefined && spec.pieces[type].specials)
+    result.specials=spec.pieces[type].specials;
   return validateProject({...base,rules:{...base.rules,visual:{...spec,pieces:{...spec.pieces,[type]:result}}}});
 }
 

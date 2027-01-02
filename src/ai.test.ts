@@ -48,6 +48,14 @@ describe('visual AI collaboration',()=>{
     expect(request).not.toContain('function visualGame');
     expect(request).not.toContain(settings.key);
   });
+  it('preserves compound moves on an unrelated AI edit',async()=>{
+    const project=asVisual(TEMPLATES[0]);
+    const k=project.rules.visual!.pieces.k;
+    reply({...k,specials:undefined,mode:'none'});
+    const next=await generatePieceRule('王不能吃子',project,'k',settings,signal);
+    expect(next.rules.visual!.pieces.k.specials).toEqual(k.specials);
+    expect(next.rules.visual!.match).toEqual(project.rules.visual!.match);
+  });
   it('rejects invalid trigger references and uses the built-in runtime for visual projects',async()=>{
     const project=asVisual(TEMPLATES[0]);
     reply({...project.rules.visual!.pieces.n,events:[{when:'enter',region:'absent',effect:'win'}]});

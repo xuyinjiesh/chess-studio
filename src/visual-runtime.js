@@ -4,6 +4,10 @@ export default function visualGame(project, state, boardTopology) {
   const {board, pieceTypes, regions} = project;
   const {pieces: rules, hands, infinite, recall, captureToHand} = project.rules.visual;
   const {pieces, turn} = state;
+  const match = project.rules.visual.match || {};
+  const protect = match.royal && match.protect!==false;
+  const specials = Object.values(rules).flatMap(r=>r.specials||[]);
+  const rememberLast = specials.some(s=>s.last);
   const neutral = new Set(pieceTypes.filter(t => t.neutral).map(t => t.id));
   const key = c => c.row * board.cols + c.col;
   const holes = new Set((board.holes || []).map(key));
@@ -15,6 +19,7 @@ export default function visualGame(project, state, boardTopology) {
   const hex = boardTopology.kind === 'hex';
   const data = state.data.visual || {
     hands: structuredClone(hands),
+    ...(specials.some(s=>s.first||s.partnerFirst)?{fresh:pieces.map(key)}:{}),
     bonus: {white:false, black:false},
     extra: false,
     double: pieces.filter(p => rules[p.type].doubleStep &&
@@ -55,9 +60,99 @@ export default function visualGame(project, state, boardTopology) {
     return id;
   }
 
+  // A new occupancy map is required after any simulated displacement.
+  // The attack pass ignores pins and never tries to validate another move.
+  function position(side, boardPieces=pieces, visual=data) {
+    return visualGame(project,{...state,winner:null,turn:side,pieces:boardPieces,data:{visual}},boardTopology);
+  }
+
+  function attacked(side, id) {
+    const protectedPiece = p => p.side===side && (id===undefined ? p.type===match.royal : p.id===id);
+    if (!pieces.some(protectedPiece)) return false;
+    for (const p of pieces) {
+      if (p.side===side || neutral.has(p.type)) continue;
+      for (const {victim} of targets(p,undefined,undefined,'attack').values())
+        if (victim && protectedPiece(victim)) return true;
+    }
+    return false;
+  }
+
+  function safeFor(piece, to, partner, bring, victim) {
+    const after = pieces.filter(p=>p!==victim).map(p => p.id===piece.id ? {...p,...cell(to)}
+      : partner && p.id===partner.id ? {...p,...cell(bring)} : p);
+    // This probes the square itself, even when the mover isn't the royal.
+    return !position(piece.side,after,{...data,last:undefined}).attacked(piece.side,piece.id);
+  }
+
+  // A clear/safe path follows a topology ray. Non-collinear moves are jumps.
+  function between(a,b) {
+    const distance=boardTopology.distance(a,b);
+    if (distance>1) for (let d=0;d<boardTopology.directionCount;d++) {
+      const end=boardTopology.step(a,d,distance);
+      if (end.row===b.row && end.col===b.col)
+        return Array.from({length:distance-1},(_,i)=>boardTopology.step(a,d,i+1));
+    }
+    return [];
+  }
+
+  function relative(piece, offset, flip) {
+    const sign=piece.side==='white'?1:-1;
+    if (!hex) return {row:piece.row+offset.row*sign,col:piece.col+offset.col*flip};
+    const a=boardTopology.toAxial(piece);
+    const q=flip===1 ? offset.col : -offset.col-offset.row;
+    return boardTopology.fromAxial({q:a.q+q*sign,r:a.r+offset.row*sign});
+  }
+
+  function startsHere(piece,s) {
+    return (!s.rank || s.rank===(piece.side==='white'?board.rows-piece.row:piece.row+1)) &&
+      (!s.file || s.file===piece.col+1) && (!s.first || data.fresh?.includes(key(piece)));
+  }
+
+  function addSpecials(piece, found, blocked, attacks) {
+    for (const s of rules[piece.type].specials||[]) {
+      if ((attacks && s.kind!=='take') || !startsHere(piece,s)) continue;
+      for (const flip of s.mirror?[1,-1]:[1]) {
+        const dest = c=>relative(piece,c,flip);
+        const to=dest(s.to);
+        if (!empty(to)) continue;
+        const id=key(to);
+        if (found.get(id)?.special) continue;
+        const stop = reason=>blocked?.set(id,s.name+' · '+reason);
+        let partner, victim, bring;
+        if (s.kind!=='move') {
+          const at=dest(s.at);
+          const p=playable(at) && occupied.get(key(at));
+          if (!p || neutral.has(p.type) || (s.type && p.type!==s.type) ||
+              (s.kind==='link')!==(p.side===piece.side)) continue;
+          if (s.partnerFirst && !data.fresh?.includes(key(p))) { stop('关联棋子已移动'); continue; }
+          if (s.last) {
+            const previous=dest(s.last);
+            if (!playable(previous)||data.last?.[0]!==key(previous)||data.last[1]!==key(p)) continue;
+          }
+          if (s.kind==='link') {
+            partner=p;
+            bring=dest(s.bring);
+            if (!playable(bring) || key(bring)!==key(piece) && !empty(bring)) { stop('联动落点被占用'); continue; }
+            if (s.clear && (between(piece,p).some(c=>!empty(c)) ||
+                between(p,bring).some(c=>!playable(c)||key(c)!==key(piece)&&!empty(c)))) { stop('联动路径受阻'); continue; }
+          } else victim=p;
+        }
+        const path = s.clear || s.safe ? between(piece,to) : [];
+        if (s.clear && path.some(c=>!empty(c))) { stop('路径受阻'); continue; }
+        if (!attacks && s.safe && (attacked(piece.side,piece.id) ||
+            path.some(c=>!empty(c)||!safeFor(piece,c)) || !safeFor(piece,to,partner,bring,victim))) {
+          stop('起点、经过格或终点受到攻击');
+          continue;
+        }
+        // First matching special overrides an ordinary move to the same cell.
+        found.set(id,{to,victim,special:s,partner,bring});
+      }
+    }
+  }
+
   // Square and hex directions both follow boardTopology. Rotate the rule
   // for black independently of how the player has flipped the display.
-  function targets(piece, preview, blocked) {
+  function targets(piece, preview, blocked, pass='legal') {
     // Only the editor requests explanations. Play and search stop at the
     // first impassable piece and never allocate strings for rejected moves.
     const square = p => String.fromCharCode(97+p.col)+(board.rows-p.row);
@@ -198,8 +293,18 @@ export default function visualGame(project, state, boardTopology) {
         if (empty(middle) && empty(to)) add(to);
       }
     }
-    trace(rule.move,false);
+    if (pass!=='attack') trace(rule.move,false);
     if (rule.mode !== 'none') trace(rule.mode === 'same' ? rule.move : rule.capture,true);
+    if (rule.specials) addSpecials(piece,found,blocked,pass==='attack');
+    if (pass==='legal' && protect) {
+      for (const [id,target] of found) {
+        const move={from:cell(piece),to:target.to};
+        if (variants(move,piece,target).next().done) {
+          found.delete(id);
+          blocked?.set(id,target.victim?.type===match.royal?'不能直接吃掉核心棋子':'走后己方核心棋子会受攻击');
+        }
+      }
+    }
     if (blocked) for (const id of found.keys()) blocked.delete(id);
     // Filter the actual result so an overlapping jump capture takes priority
     // over a non-capturing move to the same empty square, just as in play.
@@ -209,18 +314,76 @@ export default function visualGame(project, state, boardTopology) {
     return found;
   }
 
+  function matches(event, triggers, piece, from) {
+    if (!triggers.includes(event.when)) return false;
+    if (event.when !== 'enter') return true;
+    const area = regions.find(r => r.id === event.region);
+    return area?.cells.some(c => key(c) === key(piece)) &&
+      (!from || !area.cells.some(c => key(c) === key(from)));
+  }
+
+  function moveTriggers(move,type,victim,special) {
+    if (move.action==='recall') return [];
+    if (victim && !special && rules[type].mode==='ranged') return ['capture'];
+    const triggers = [move.from?'move':'deploy','enter'];
+    if (victim) triggers.push('capture');
+    if (move.to.row === (turn==='white'?0:board.rows-1)) triggers.push('edge');
+    return triggers;
+  }
+
+  function choices(move,type,target) {
+    const events = rules[type].events;
+    if (!events.some(e=>e.alternatives)) return [];
+    const triggers = moveTriggers(move,type,target?.victim,target?.special);
+    let last;
+    for (const e of events)
+      if (e.effect==='promote' && matches(e,triggers,move.to,move.from)) last=e;
+    return last?.alternatives ? [last.type,...last.alternatives] : [];
+  }
+
+  function promotionOptions(move) {
+    if (move.action==='recall') return [];
+    const source=move.from ? occupied.get(key(move.from)) : pieceTypes.find((_,i)=>action(turn,i)===move.action);
+    if (!source || !rules[move.from?source.type:source.id].events.some(e=>e.alternatives)) return [];
+    const target=move.from && targets(source,undefined,undefined,'raw').get(key(move.to));
+    if (move.from && !target) return [];
+    return Array.from(variants(move,source,target),m=>m.visualPromotion).filter(Boolean);
+  }
+
+  // Replay on an isolated board including trigger effects, but stop before
+  // evaluating the next player's replies: they would recurse here.
+  function permits(move) {
+    if (!protect) return true;
+    const copy={...data,bonus:{...data.bonus},hands:structuredClone(data.hands),returned:data.returned?.slice()};
+    return position(turn,pieces.map(p=>({...p})),copy).play(move,true).valid;
+  }
+
+  function* variants(move,piece,target) {
+    const options = choices(move,move.from?piece.type:piece.id,target);
+    if (!options.length) {
+      if (permits(move)) yield move;
+    } else for (const visualPromotion of options) {
+      const candidate={...move,visualPromotion};
+      if (permits(candidate)) yield candidate;
+    }
+  }
+
   function* legal() {
     if (state.winner) return;
     for (const piece of pieces) {
       if (piece.side !== turn) continue;
-      for (const {to} of targets(piece).values()) yield {from:cell(piece),to};
-      if (canRecall(piece)) yield {to:cell(piece),action:'recall'};
+      for (const target of targets(piece,undefined,undefined,'raw').values())
+        yield* variants({from:cell(piece),to:target.to},piece,target);
+      if (canRecall(piece)) {
+        const move={to:cell(piece),action:'recall'};
+        if (permits(move)) yield move;
+      }
     }
     for (const [index,type] of pieceTypes.entries()) {
       if (!available(turn,type.id)) continue;
       for (let row=0; row<board.rows; row++) for (let col=0; col<board.cols; col++) {
         const to = {row,col};
-        if (empty(to)) yield {to,action:action(turn,index)};
+        if (empty(to)) yield* variants({to,action:action(turn,index)},type);
       }
     }
   }
@@ -249,6 +412,7 @@ export default function visualGame(project, state, boardTopology) {
       return items.length ? [{id:'hand-'+side,label:label+'手牌',owner:side,items}] : [];
     });
     const message = [
+      data.reason || (data.check && !state.winner ? (protect?'将军 · 请先解除威胁':'核心棋子受到攻击') : ''),
       data.extra ? '额外行动' : '',
       zones.some(z => z.owner === turn) ? '从棋盒拖到空格，或点选棋子再落子。' : '',
       pieces.some(canRecall) ? '将己方棋子拖回棋盒会消耗一步。' : ''
@@ -273,27 +437,27 @@ export default function visualGame(project, state, boardTopology) {
   }
 
   let winner = null;
+  function forget(p) {
+    data.double = data.double.filter(k => k !== key(p));
+    if (data.fresh) data.fresh=data.fresh.filter(k=>k!==key(p));
+  }
+
   function remove(p) {
     const index = pieces.indexOf(p);
     if (index !== -1) pieces.splice(index,1);
-    data.double = data.double.filter(k => k !== key(p));
+    forget(p);
   }
 
   // A trigger sees the original piece type for the entire action. Effects
   // resolve in panel order without recursively firing on their own result.
-  function fire(piece, triggers, from) {
+  function fire(piece, triggers, from, selected) {
     const side = piece.side, dead = triggers.includes('death');
     let returnToHand = false;
     for (const event of rules[piece.type].events) {
-      if (!triggers.includes(event.when)) continue;
-      if (event.when === 'enter') {
-        const area = regions.find(r => r.id === event.region);
-        if (!area?.cells.some(c => key(c) === key(piece)) ||
-            from && area.cells.some(c => key(c) === key(from))) continue;
-      }
+      if (!matches(event,triggers,piece,from)) continue;
       if (event.effect === 'again' && !(data.extra && side === turn)) data.bonus[side] = true;
       if (event.effect === 'promote' && (!dead || hasHand(side))) {
-        piece.type = event.type;
+        piece.type = event.alternatives?.includes(selected) ? selected : event.type;
         if (dead) returnToHand = true;
       }
       if (event.effect === 'hand') returnToHand = true;
@@ -318,64 +482,165 @@ export default function visualGame(project, state, boardTopology) {
     return {valid:true, pieces, turn:next, winner, data:{...state.data,visual:data}, message};
   }
 
+  // A position includes rights, not identities. A previous move matters
+  // only if it enables a legal reply (e.g. a pinned pawn cannot take).
+  function positionKey() {
+    const codes=new Map(pieceTypes.map((t,i)=>[t.id,2*i+1]));
+    const cells=Array(board.rows*board.cols).fill(0);
+    const rights=[];
+    let last;
+    for (const p of pieces) {
+      cells[key(p)]=codes.get(p.type)+(p.side==='black'?1:0);
+      const set=rules[p.type].specials;
+      if (!set?.length) continue;
+      if (data.last && !last && p.side===turn && set.some(s=>s.last && startsHere(p,s))) {
+        for (const t of targets(p,undefined,undefined,'raw').values()) {
+          if (t.special?.last && !variants({from:cell(p),to:t.to},p,t).next().done) {
+            last=data.last;
+            break;
+          }
+        }
+      }
+      // Rights can persist while a path is blocked or the mover is in check.
+      let mask=0;
+      for (const [i,s] of set.entries()) {
+        if (!(s.first||s.partnerFirst) || !startsHere(p,s)) continue;
+        for (const flip of s.mirror?[1,-1]:[1]) {
+          if (s.partnerFirst && s.at) {
+            const at=relative(p,s.at,flip);
+            const partner=playable(at) && occupied.get(key(at));
+            if (!partner || !data.fresh?.includes(key(at)) || (s.type && s.type!==partner.type) ||
+                (s.kind==='link')!==(p.side===partner.side)) continue;
+          }
+          mask |= 1 << (i*2+(flip===1?0:1));
+        }
+      }
+      if (mask) rights.push([key(p),mask]);
+    }
+    const reserve = ['white','black'].flatMap(side=>pieceTypes.map(t=>count(side,t.id)));
+    return cells.map(n=>String.fromCharCode(n+65)).join('')+
+      JSON.stringify([turn,rights.sort(),data.double.slice().sort(),last,
+        reserve.some(Boolean)?reserve:null,+data.extra,+data.bonus.white,+data.bonus.black]);
+  }
+
+  function repeated(game) {
+    const id=game.positionKey();
+    const history=data.positions || [];
+    // Count duplicate positions only once in storage, so even 99 trips
+    // around a short cycle on a 24x24 board fit in the sandbox budget.
+    const visits=data.visits||[];
+    const index=history.indexOf(id);
+    if (index!==-1) {
+      data.visits=visits.slice();
+      data.visits[index]=(visits[index]||1)+1;
+      return data.visits[index]>=match.repeat;
+    }
+    // Bound distinct positions for exceptionally long custom games.
+    const max=28000;
+    let size=0, start=history.length;
+    for (;start>0;start--) {
+      size+=history[start-1].length+8;
+      if (size+id.length>max) break;
+    }
+    data.positions=[...history.slice(start),id];
+    data.visits=[...visits.slice(start),1];
+    return false;
+  }
+
+  function insufficient() {
+    const material=match.material;
+    if (!material || !match.royal || !['white','black'].every(side=>
+        pieces.filter(p=>p.side===side && p.type===match.royal).length===1 &&
+        !pieceTypes.some(t=>available(side,t.id)))) return false;
+    const rest=pieces.filter(p=>p.type!==match.royal);
+    if (!rest.length) return true;
+    if (rest.length===1 && material.single.includes(rest[0].type)) return true;
+    const color=p=>(p.row+p.col)%2;
+    return !hex && rest.every(p=>material.sameColor.includes(p.type)&&color(p)===color(rest[0]));
+  }
+
+  function finish(next) {
+    if (winner) return;
+    const game=position(next);
+    if (match.royal) data.check=game.attacked(next);
+    if (game.legal().next().done) {
+      if (data.check && match.royal && match.mate!==false) {
+        winner=other(next);
+        data.reason='将死';
+      } else {
+        winner=match.stuck==='lose'?other(next):match.stuck==='win'?next:'draw';
+        if (match.royal||match.stuck) data.reason=winner==='draw'?'无合法行动，和棋':'无合法行动';
+      }
+    } else if (insufficient()) {
+      winner='draw';
+      data.reason='子力不足，和棋';
+    } else if (match.quiet && data.quiet>=2*match.quiet) {
+      winner='draw';
+      data.reason=match.quiet+' 回合无进展，和棋';
+    } else if (match.repeat && repeated(game)) {
+      winner='draw';
+      data.reason='局面重复 '+match.repeat+' 次，和棋';
+    }
+  }
+
   function initial() {
     begin(turn);
-    if (!winner && !canAct(turn)) winner = 'draw';
+    finish(turn);
     return result(turn);
   }
 
-  function canAct(side) {
-    // Resolve the new occupancy map after captures, hand returns and promotions.
-    const position = {...state,pieces,turn:side,data:{visual:data}};
-    return !visualGame(project,position,boardTopology).legal().next().done;
-  }
-
-  function play(move) {
+  function play(move, probe=false) {
     const invalid = message => ({valid:false,message});
     if (state.winner || !playable(move.to)) return invalid('该位置不可用。');
-    let mover, victim;
-    const triggers = [];
+    let mover, victim, target, drop;
     if (move.action === 'recall') {
       mover = occupied.get(key(move.to));
-      if (move.from || !canRecall(mover)) return invalid('只能收回允许回到棋盒的己方棋子。');
-      remove(mover);
-      store(mover);
+      if (move.from || !canRecall(mover) || protect && mover.type===match.royal)
+        return invalid('只能收回允许回到棋盒的己方棋子。');
     } else if (move.from) {
       if (move.action || !playable(move.from)) return invalid('起点无效。');
       mover = occupied.get(key(move.from));
       if (!mover || mover.side !== turn) return invalid('请先选择己方棋子。');
-      const target = targets(mover).get(key(move.to));
+      target = targets(mover,undefined,undefined,'raw').get(key(move.to));
       if (!target) return invalid('这一步不符合棋子的移动或吃子规则。');
       victim = target.victim;
-      const ranged = victim && rules[mover.type].mode === 'ranged';
-      if (victim) {
-        remove(victim);
-        triggers.push('capture');
-      }
-      if (!ranged) {
-        data.double = data.double.filter(k => k !== key(mover));
-        mover.row = move.to.row;
-        mover.col = move.to.col;
-        triggers.push('move','enter');
-      }
+      if (protect && victim?.type===match.royal) return invalid('不能直接吃掉核心棋子。');
     } else {
-      const type = pieceTypes.find((_,i) => action(turn,i) === move.action);
-      if (!type || !available(turn,type.id)) return invalid('请先选择棋子或手牌。');
+      drop = pieceTypes.find((_,i) => action(turn,i) === move.action);
+      if (!drop || !available(turn,drop.id)) return invalid('请先选择棋子或手牌。');
       if (!empty(move.to)) return invalid('请将手牌放到空格。');
-      if (!unlimited(turn,type.id)) data.hands[turn][type.id]--;
-      mover = {id:takeId(move.action),type:type.id,side:turn,...cell(move.to)};
-      pieces.push(mover);
-      triggers.push('deploy','enter');
     }
-    if (triggers.includes('enter') && mover.row === (turn === 'white' ? 0 : board.rows-1))
-      triggers.push('edge');
-    const name = pieceTypes.find(t => t.id === mover.type).name;
-    if (move.action !== 'recall') fire(mover,triggers,move.from);
-    // Resolve death for the original owner, including victory and any
-    // explicit return to their hand. A piece can enter only one box.
+    const type=drop?.id ?? mover.type;
+    const options=move.action==='recall'?[]:choices(move,type,target);
+    if (options.length ? !options.includes(move.visualPromotion) : move.visualPromotion!==undefined)
+      return invalid('请选择有效的升变目标。');
+    const triggers = moveTriggers(move,type,victim,target?.special);
+    if (move.action==='recall') {
+      remove(mover);
+      store(mover);
+    } else if (drop) {
+      if (!unlimited(turn,type)) data.hands[turn][type]--;
+      mover = {id:takeId(move.action),type,side:turn,...cell(move.to)};
+      pieces.push(mover);
+    } else {
+      if (victim) remove(victim);
+      if (triggers.includes('move')) {
+        forget(mover);
+        Object.assign(mover,cell(move.to));
+      }
+      if (target.partner) {
+        forget(target.partner);
+        Object.assign(target.partner,cell(target.bring));
+      }
+    }
+    if (rememberLast) data.last=triggers.includes('move')?[key(move.from),key(move.to)]:undefined;
+    if (move.action !== 'recall') fire(mover,triggers,move.from,move.visualPromotion);
     const returned = victim && fire(victim,['death']);
     const captured = victim && !returned && captureToHand && hasHand(turn);
     if (captured) store({...victim,side:turn});
+    if (protect && position(turn).attacked(turn)) return invalid('走后己方核心棋子会受攻击。');
+    if (probe) return {valid:true};
+    if (match.quiet) data.quiet=victim||match.reset?.includes(type)?0:(data.quiet||0)+1;
     const extra = data.bonus[turn] && !data.extra;
     data.bonus[turn] = false;
     data.extra = extra;
@@ -386,20 +651,22 @@ export default function visualGame(project, state, boardTopology) {
       const white = alive('white'), black = alive('black');
       if (!white || !black) winner = white ? 'white' : black ? 'black' : 'draw';
     }
-    if (!winner && !canAct(next)) {
-      if (extra) {
-        data.extra = false;
-        next = other(turn);
-        begin(next);
-      }
-      if (!winner && (!extra || !canAct(next))) winner = 'draw';
+    if (!winner && extra && position(next).legal().next().done) {
+      data.extra = false;
+      next = other(turn);
+      begin(next);
     }
+    finish(next);
+    const name = pieceTypes.find(t => t.id === type).name;
     const coord = c => String.fromCharCode(97+c.col) + (board.rows-c.row);
     const text = move.action === 'recall' ? name + ' ' + coord(move.to) + ' 收回棋盒'
       : name + ' ' + (move.from ? coord(move.from) + (victim ? ' × ' : ' → ') : '放置 ') + coord(move.to);
     const gain = captured ? ' · ' + pieceTypes.find(t=>t.id===victim.type).name + '转入己方棋盒' : '';
-    return result(next,text+gain+(data.extra && !winner ? ' · 再动' : ''));
+    const promoted = options.length ? ' 升变为' + pieceTypes.find(t=>t.id===mover.type).name : '';
+    const special = target?.special ? ' · '+target.special.name : '';
+    const status = data.reason || (data.check && !winner?'将军':'');
+    return result(next,text+special+promoted+gain+(data.extra && !winner ? ' · 再动' : '')+(status?' · '+status:''));
   }
 
-  return {targets,legal,moves,view,evaluate,initial,play};
+  return {promotionOptions,targets,legal,moves,view,evaluate,initial,play,attacked,positionKey};
 }

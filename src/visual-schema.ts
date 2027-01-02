@@ -36,8 +36,40 @@ export type VisualEvent = {
   effect: 'again' | 'promote' | 'hand' | 'win' | 'lose';
   region?: string;
   type?: string;
+  alternatives?: string[];
 };
+// Offsets are relative to the mover. Square boards keep files fixed and
+// reverse ranks for black. Hex boards use side-relative axial coordinates.
+export type SpecialMove = {
+  name: string;
+  kind: 'move' | 'link' | 'take';
+  to: Cell;
+  at?: Cell;       // partner or victim
+  type?: string;
+  bring?: Cell;    // destination of the partner
+  last?: Cell;     // previous origin of the piece at "at"
+  rank?: number;   // 1-based from own edge
+  file?: number;   // 1-based from board left
+  first?: boolean;
+  partnerFirst?: boolean;
+  clear?: boolean;
+  safe?: boolean;
+  mirror?: boolean;
+};
+
+export type MatchRules = {
+  royal?: string;
+  protect?: boolean;
+  mate?: boolean;
+  stuck?: 'draw' | 'lose' | 'win';
+  repeat?: number;
+  quiet?: number;
+  reset?: string[];
+  material?: { single:string[]; sameColor:string[] };
+};
+
 export type PieceRule = {
+  specials?: SpecialMove[];
   move: RangeRule;
   capture: RangeRule;
   mode: 'same' | 'separate' | 'none' | 'ranged' | 'jump';
@@ -45,6 +77,7 @@ export type PieceRule = {
   events: VisualEvent[];
 };
 export type VisualSpec = {
+  match?: MatchRules;
   pieces: Record<string, PieceRule>;
   hands: Record<Side, Record<string, number>>;
   recall?: boolean;
@@ -61,6 +94,83 @@ const integer = (x: unknown, min: number, max: number): x is number =>
   typeof x === 'number' && Number.isInteger(x) && x >= min && x <= max;
 const oneOf = <T extends string>(value: unknown, ...choices: T[]): value is T =>
   typeof value === 'string' && choices.includes(value as T);
+
+export function readSpecial(raw: unknown, types: Set<string>): SpecialMove {
+  if (!object(raw) || !oneOf(raw.kind,'move','link','take') ||
+      typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 32)
+    throw new Error('请选择特殊走法，并填写不超过 32 字的名称。');
+  function offset(c: unknown, origin=false): Cell {
+    if (!object(c) || !integer(c.row,-23,23) || !integer(c.col,-23,23) || (!origin && !c.row && !c.col))
+      throw new Error('请在图上选择有效的相对位置。');
+    return {row:c.row,col:c.col};
+  }
+  const move: SpecialMove = {name:raw.name.trim(),kind:raw.kind,to:offset(raw.to)};
+  const equal = (a:Cell,b:Cell)=>a.row===b.row&&a.col===b.col;
+  for (const k of ['rank','file'] as const) {
+    if (raw[k] === undefined) continue;
+    if (!integer(raw[k],1,24)) throw new Error('起始行列应在 1–24 之间。');
+    move[k]=raw[k];
+  }
+  for (const k of ['first','partnerFirst','clear','safe','mirror'] as const) {
+    if (raw[k] === undefined) continue;
+    if (typeof raw[k]!=='boolean') throw new Error('特殊走法条件无效。');
+    if (k==='partnerFirst' && move.kind!=='link') continue;
+    if (raw[k]) move[k]=true;
+  }
+  if (move.kind!=='move') {
+    move.at=offset(raw.at);
+    if (equal(move.at,move.to)) throw new Error('关联棋子不能占用落点。');
+    if (raw.type!==undefined) {
+      if (typeof raw.type!=='string'||!types.has(raw.type)) throw new Error('请选择已有的关联棋种。');
+      move.type=raw.type;
+    }
+    if (move.kind==='link') {
+      move.bring=offset(raw.bring,true);
+      if (equal(move.bring,move.to)||equal(move.bring,move.at)) throw new Error('联动落点不能重叠，也不能留在原位。');
+    }
+    if (raw.last!==undefined) {
+      move.last=offset(raw.last);
+      if (equal(move.last,move.at)) throw new Error('上一步起点与当前位置不能相同。');
+    }
+  }
+  return move;
+}
+
+function readMatch(raw:unknown,types:Set<string>):MatchRules {
+  if (!object(raw)) throw new Error('对局规则无效。');
+  const match:MatchRules={};
+  if (raw.royal!==undefined) {
+    if (typeof raw.royal!=='string'||!types.has(raw.royal)) throw new Error('核心棋子不存在。');
+    match.royal=raw.royal;
+  }
+  for (const k of ['protect','mate'] as const) {
+    if (raw[k]===undefined) continue;
+    if (typeof raw[k]!=='boolean') throw new Error('核心棋子保护设置无效。');
+    match[k]=raw[k];
+  }
+  if (raw.stuck!==undefined) {
+    if (!oneOf(raw.stuck,'draw','lose','win')) throw new Error('没有合法行动时的判定无效。');
+    match.stuck=raw.stuck;
+  }
+  if (raw.repeat!==undefined) {
+    if (!integer(raw.repeat,2,99)) throw new Error('重复局面次数应在 2–99 之间。');
+    match.repeat=raw.repeat;
+  }
+  if (raw.quiet!==undefined) {
+    if (!integer(raw.quiet,1,200)) throw new Error('和棋回合数应在 1–200 之间。');
+    match.quiet=raw.quiet;
+  }
+  function list(ids:unknown) {
+    if (!Array.isArray(ids)||ids.length>types.size||ids.some(id=>!types.has(id))) throw new Error('和棋条件中有未知棋种。');
+    return [...new Set<string>(ids)];
+  }
+  if (raw.reset!==undefined) match.reset=list(raw.reset);
+  if (raw.material!==undefined) {
+    if (!object(raw.material)) throw new Error('子力条件无效。');
+    match.material={single:list(raw.material.single),sameColor:list(raw.material.sameColor)};
+  }
+  return match;
+}
 
 function readPath(raw: unknown, types: Set<string>): PathRule {
   if (!object(raw) || !oneOf(raw.op,'eq','min','max') || !integer(raw.count,0,22) ||
@@ -165,10 +275,20 @@ export function validateVisual(raw: unknown, types: Set<string>, regions: Set<st
       if (event.effect === 'promote') {
         if (typeof e.type !== 'string' || !types.has(e.type)) throw new Error('升变需要指定已有棋子类型。');
         event.type = e.type;
+        if (e.alternatives !== undefined) {
+          const ids = e.alternatives;
+          if (event.when==='start'||event.when==='death'||!Array.isArray(ids)||!ids.length||
+              ids.some(id=>typeof id!=='string'||!types.has(id))||new Set([e.type,...ids]).size!==ids.length+1)
+            throw new Error('请为主动走子的升变选择不同的已有棋种。');
+          event.alternatives = [...ids];
+        }
       }
       return event;
     });
+    if (rule.specials!==undefined && (!Array.isArray(rule.specials)||rule.specials.length>16))
+      throw new Error('每种棋子最多设置 16 个特殊走法。');
     return [id, {
+      ...(rule.specials!==undefined ? {specials:rule.specials.map(s=>readSpecial(s,types))} : {}),
       move:readRange(rule.move,hex,types), capture:readRange(rule.capture,hex,types),
       mode:rule.mode, events, ...(rule.doubleStep !== undefined ? {doubleStep:rule.doubleStep} : {})
     }];
@@ -181,6 +301,7 @@ export function validateVisual(raw: unknown, types: Set<string>, regions: Set<st
     }));
   }
   const spec:VisualSpec = {pieces,hands:{white:hand(raw.hands.white),black:hand(raw.hands.black)}};
+  if (raw.match!==undefined) spec.match=readMatch(raw.match,types);
   if (raw.recall !== undefined) {
     if (typeof raw.recall !== 'boolean') throw new Error('棋盒收回选项无效。');
     spec.recall = raw.recall;

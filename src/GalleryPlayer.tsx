@@ -6,7 +6,7 @@ import { useTableFit } from './useTableFit';
 import { type CSSProperties, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, Hand, ArrowLeft, RotateCcw, Undo2, Redo2, PanelRightClose, PanelRightOpen, PanelBottomOpen, PanelBottomClose, Users, Share2, Pause, ArrowRight, ChevronLeft, ChevronRight, Trophy, Copy, Download, Play } from 'lucide-react';
 import { CustomRulePanel, useCustomPlay } from './custom-play';
-import { PieceIcon } from './Board';
+import { Promotion, promotionTargets } from './Promotion';
 import { playBoardSound, playMoveSound } from './board-audio';
 import { SoundToggle } from './SoundToggle';
 import { BoardLegend } from './BoardTerrain';
@@ -232,8 +232,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
   function submit(candidate: Move) {
     if (locked || !custom.ready || botControlsSide(options, state.turn)) return;
     candidate = custom.prepareMove(candidate);
-    const piece = candidate.from && state.pieces.find(p => sameCell(p, candidate.from!));
-    if (!candidate.promotion && project.rules.engine === 'chess' && piece?.type === 'p' && [0, 7].includes(candidate.to.row)) { setPromotion(candidate); return; }
+    if (promotionTargets(project,state,candidate).length) { setPromotion(candidate); return; }
     void move(candidate).catch(error => setError(error.message));
   }
   function pick(cell?: Cell) {
@@ -254,6 +253,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
     if (piece?.side === state.turn) { pick(selected && sameCell(selected, cell) ? undefined : cell); return; }
     if (selected) submit({ from: selected, to: cell });
   }
+  const inCheck = project.rules.visual && (state.data.visual as {check?:boolean}|undefined)?.check===true;
   const notice = error || saveError || (custom.error && '规则提示加载失败：'+custom.error);
   const rulePanel = <CustomRulePanel view={custom.view} error={collapsed?'':custom.error} pending={custom.pending} disabled={locked || botControlsSide(options,custom.viewTurn)} onMove={submit} selectedAction={custom.selectedAction} onSelectAction={custom.selectAction}/>;
   const cursor = replay ?? past.current.length;
@@ -281,7 +281,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
     <div className="gallery-player-top">
       <a className="gallery-back" aria-label="返回广场" href={galleryHash()} onClick={cancel}><ArrowLeft size={18}/><span>返回广场</span></a>
       <h1 title={entry.title}>{entry.title}</h1>
-      <div className="gallery-turn" style={{'--turn-color':project.ui.sideColors?.[state.turn]} as CSSProperties} data-side={free||replay!==undefined||state.winner||progress?.done?undefined:state.turn} role="status">{free?'自由模式 · 不限回合':replay !== undefined ? '棋谱回放 · 第 ' + state.history.length + ' 步' : progress?.done ? progress.passed ? '挑战成功' : '挑战未完成' : state.winner ? state.winner === 'draw' ? '本局和棋' : `${sideLabel(project, state.winner)}获胜` : `${sideLabel(project, state.turn)}回合${thinking ? ' · 电脑思考中' : ''}`}
+      <div className="gallery-turn" style={{'--turn-color':project.ui.sideColors?.[state.turn]} as CSSProperties} data-side={free||replay!==undefined||state.winner||progress?.done?undefined:state.turn} role="status">{free?'自由模式 · 不限回合':replay !== undefined ? '棋谱回放 · 第 ' + state.history.length + ' 步' : progress?.done ? progress.passed ? '挑战成功' : '挑战未完成' : state.winner ? state.winner === 'draw' ? '本局和棋' : `${sideLabel(project, state.winner)}获胜` : `${sideLabel(project, state.turn)}回合${inCheck?' · 将军':''}${thinking ? ' · 电脑思考中' : ''}`}
           {progress && <span className="session-target"><Trophy size={14}/>{sideLabel(project,start.turn)} {limit} 步内取胜 · 已用 {progress.used} 步</span>}
         </div>
         {replay === undefined ? <div className="gallery-play-toolbar">
@@ -386,7 +386,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
     {sharing && <SharePosition entry={entry} state={state} project={project} puzzleByDefault={sharing === 'challenge'} onClose={() => setSharing(undefined)}
       challenge={n => switchGame({game:freshGame(state, {mode:'human',humanSide:state.turn,difficulty:'normal'}), temporary:true, limit:n})}/>}
     {settings && <BotSetup project={project} options={options} onClose={() => setSettings(false)} onStart={reset}/>}
-    {promotion && <Modal title="选择升变棋子" onClose={() => setPromotion(null)}><div className="promotion-options">{(['q', 'r', 'b', 'n'] as const).map((p, i) => <button key={p} onClick={() => { setPromotion(null); submit({ ...promotion, promotion: p }); }}><PieceIcon type={p} side={state.turn}/><span>{['后', '车', '象', '马'][i]}</span></button>)}</div></Modal>}
+    {promotion && <Promotion project={project} state={state} move={promotion} onClose={()=>setPromotion(null)} onSelect={submit}/>}
   </section>;
 }
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyMove, initialState } from './engine';
+import { asVisual } from './visual';
 import { TEMPLATES } from './templates';
 import type { GalleryEntry } from './gallery-format';
 import { challengeProgress, decodePosition, encodePosition, loadSession, otherGame, positionUrl, savedGame, saveSession, type SavedSession } from './gallery-session';
@@ -23,6 +24,20 @@ describe('gallery sessions', () => {
     expect(loadSession(entry,project)).toEqual(game);
     expect(savedGame(entry)).toEqual({steps:1});
     expect(savedGame({...entry,revision:2})).toBeNull();
+  });
+  it('shares repetition history across a long game and restores each exact window',()=>{
+    const p=asVisual(project);
+    const initial=initialState(p);
+    const keys=Array.from({length:250},(_,i)=>'a'.repeat(115)+i);
+    const frames=keys.map((_,i)=>({
+      ...initial,history:Array.from({length:i},()=>next.history[0]),
+      data:{...initial.data,visual:{...initial.data.visual as object,positions:keys.slice(Math.max(0,i-144),i+1)}}
+    }));
+    const session={...game,frames,cursor:211};
+    saveSession(entry,session);
+    const restored=loadSession(entry,p);
+    expect(restored.cursor).toBe(211);
+    for (const index of [0,110,211,249]) expect(restored.frames[index].data).toEqual(frames[index].data);
   });
   it('keeps the previous game independent of subsequent auto-saves', () => {
     saveSession(entry,game);

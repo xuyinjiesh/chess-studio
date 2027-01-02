@@ -19,7 +19,8 @@ function describe(rule:PieceRule,p:Project){
     r.skip?.length&&'排除 '+r.skip.length+' 个落点',
   ].filter(Boolean).join('、')||'无';
   return [range(rule.move),rule.doubleStep&&'首步可走两格',modes[rule.mode],!['none','same'].includes(rule.mode)&&range(rule.capture),
-    ...rule.events.map(e=>events[e.when]+(p.regions.find(r=>r.id===e.region)?.name||'')+' → '+effects[e.effect]+(p.pieceTypes.find(t=>t.id===e.type)?.name||''))].filter(Boolean).join(' · ');
+    ...(rule.specials||[]).map(s=>s.name),
+    ...rule.events.map(e=>events[e.when]+(p.regions.find(r=>r.id===e.region)?.name||'')+' → '+effects[e.effect]+[e.type,...(e.alternatives||[])].map(id=>p.pieceTypes.find(t=>t.id===id)?.name).filter(Boolean).join(' / '))].filter(Boolean).join(' · ');
 }
 
 type Plan={base:Project;next:Project;type?:string};

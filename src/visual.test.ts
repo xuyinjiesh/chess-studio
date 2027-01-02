@@ -356,6 +356,44 @@ describe('visual rules',()=>{
     expect(p.pieces).toHaveLength(2);
   });
 
+  it('offers legal promotion choices and preserves identity across a selected capture',()=>{
+    const p=fixture();
+    p.pieceTypes.push({id:'queen',name:'后',shape:'token',symbol:'Q'},{id:'rook',name:'车',shape:'token',symbol:'R'});
+    const v=asVisual(p);
+    v.pieces[0].row=1;
+    v.rules.visual!.pieces.token.events=[{when:'edge',effect:'promote',type:'queen',alternatives:['rook']}];
+    const project=validateProject(JSON.parse(JSON.stringify(v)));
+    const h=hooks(project),s=initialState(project);
+    const move={from:{row:1,col:3},to:{row:0,col:4}};
+    expect(h.moves(s).filter(m=>m.to.row===0&&m.to.col===4).map(m=>m.visualPromotion)).toEqual(['queen','rook']);
+    expect(h.play(s,move).valid).toBe(false);
+    expect(h.play(s,{...move,visualPromotion:'token'}).valid).toBe(false);
+    expect(h.play(s,{...move,visualPromotion:'rook'}).pieces![0]).toMatchObject({id:'a',type:'rook'});
+    v.pieceTypes=v.pieceTypes.filter(t=>t.id!=='queen');
+    expect(asVisual(v).rules.visual!.pieces.token.events).toEqual([{when:'edge',effect:'promote',type:'rook'}]);
+  });
+
+  it('resolves deployment choices in trigger order and rejects invalid alternatives',()=>{
+    const v=asVisual(structuredClone(TEMPLATES[0]));
+    v.ui.handSides=['white'];
+    const spec=v.rules.visual!;
+    spec.hands.white.p=1;
+    const events=spec.pieces.p.events;
+    const h=hooks(v);
+    expect(events).toEqual([{when:'edge',effect:'promote',type:'q',alternatives:['r','b','n']}]);
+    v.pieces=v.pieces.filter(p=>p.row!==0);
+    events.unshift({when:'deploy',effect:'promote',type:'r',alternatives:['b']});
+    const action='deploy-white-'+v.pieceTypes.findIndex(t=>t.id==='p');
+    const s=initialState(v);
+    const drop={action,to:{row:0,col:3}};
+    expect(h.play(s,{...drop,visualPromotion:'n'}).pieces?.some(p=>p.row===0&&p.type==='n')).toBe(true);
+    expect(h.play(s,{action,to:ahead,visualPromotion:'n'}).valid).toBe(false);
+    events.push({when:'edge',effect:'promote',type:'b'});
+    expect(h.play(s,drop).pieces?.some(p=>p.row===0&&p.type==='b')).toBe(true);
+    events[0].alternatives=['r'];
+    expect(()=>validateProject(v)).toThrow(/升变/);
+  });
+
   it('handles promotion and death events and evaluates turn starts for both sides',()=>{
     const p = fixture();
     p.pieceTypes.push({id:'queen',name:'后',shape:'token',symbol:'Q'});

@@ -1,0 +1,86 @@
+.vr-template {
+  margin:20px 26px 0; padding:14px; border:1px solid var(--s-line); background:var(--s-tint); border-radius:10px;
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; color:var(--s-ink); font-size:14px;
+}
+.vr-template p {font-size:12px; margin:4px 0 0; color:var(--s-muted)}
+.vr-match {color:var(--s-ink); font-size:13px; margin-top:18px; line-height:1.55}
+.vr-match :is(section,details) {padding:14px 0; border-top:1px solid var(--s-line)}
+.vr-match :is(h3,summary),.vr-jump,.vr-row,.vr-match label {display:flex; align-items:center; gap:7px; margin:0}
+.vr-match :is(h3,summary) {font-size:13px; font-weight:650}
+.vr-match summary {cursor:pointer; list-style:none; min-height:26px}
+.vr-match summary::-webkit-details-marker {display:none}
+.vr-match summary small {margin-left:auto; color:var(--s-muted); font-weight:500; font-size:11px}
+.vr-match details[open] summary svg:last-child {transform:rotate(90deg)}
+.vr-match :is(label,.vr-row) {min-height:33px; margin-top:7px}
+.vr-match .vr-row label {margin:0 auto 0 0}
+.vr-match input[type=checkbox],.vr-dialog input[type=checkbox] {width:16px; height:16px; margin:0; accent-color:var(--s-accent); cursor:pointer}
+.vr-match :is(input[type=number],select),.vr-dialog :is(input:not([type=checkbox]),select) {
+  background:var(--s-panel); color:var(--s-ink); height:34px; min-width:0; padding:0 8px; border:1px solid var(--s-line); border-radius:7px; font-size:13px;
+}
+.vr-match select {margin-left:auto; width:45%}
+.vr-match input[type=number] {width:66px}
+.vr-match p,.vr-dialog p {color:var(--s-muted); font-size:12px; line-height:1.6; margin:4px 0}
+.vr-match .vr-chips {display:flex; gap:5px; flex-wrap:wrap; margin:7px 0 13px}
+.vr-chips span {width:100%; font-size:12px; margin-bottom:2px}
+.vr-chips button,.vr-jump {min-height:32px; color:inherit; padding:4px 10px; border:1px solid var(--s-line); background:var(--s-panel); border-radius:7px; overflow-wrap:anywhere}
+.vr-jump {text-align:left; width:100%; margin-top:8px; min-height:38px}
+.vr-jump span {color:var(--s-muted); font-size:12px; flex:1}
+.vr-chips button[aria-pressed=true],.vr-jump:hover {border-color:var(--s-accent); background:var(--s-tint); color:var(--s-accent)}
+.vr-match>.button {margin-top:8px}
+.vr-item {display:flex; align-items:center; gap:4px; margin:9px 0}
+.piece-inspector .vr-item button:not(.button) {padding:5px; border-color:transparent; min-height:34px; flex-shrink:0}
+.piece-inspector .vr-item .vr-edit:not(.button) {flex:1; min-width:0; text-align:left; justify-content:space-between; padding:8px 10px; background:var(--s-soft)}
+.vr-edit span {display:grid; min-width:0; gap:4px}
+.vr-edit :is(small,b) {overflow:hidden; text-overflow:ellipsis}
+.vr-edit small {font-size:11px; color:var(--s-muted)}
+.studio .modal:has(.vr-dialog) {width:710px; max-width:calc(100vw - 20px); background:var(--s-panel); color:var(--s-ink)}
+.vr-dialog {font-size:13px; padding:16px 24px 18px; line-height:1.5}
+.vr-presets,.vr-footer,.vr-fields label,.vr-pair {display:flex; align-items:center; gap:8px}
+.vr-presets {margin-bottom:16px; flex-wrap:wrap; color:var(--s-muted)}
+.vr-presets .button {padding:6px 11px; font-size:12px}
+.vr-columns {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:26px}
+.vr-grid {
+  width:100%; aspect-ratio:1; border:1px solid var(--s-line); border-radius:10px; overflow:hidden;
+  display:grid; grid-template-columns:repeat(var(--size),1fr); grid-template-rows:repeat(var(--size),1fr);
+  background:var(--s-panel); position:relative; container-type:inline-size;
+}
+.vr-grid button {
+  display:grid; place-items:center; min-width:0; min-height:0; border:0; border-radius:0;
+  background:transparent; position:relative; padding:0; box-shadow:inset 0 0 0 .5px var(--s-line);
+}
+.vr-grid button:nth-child(odd) {background:var(--s-soft)}
+.vr-grid.hex button {position:absolute; width:calc(100% / var(--size)); aspect-ratio:1; border-radius:50%}
+.vr-grid button:disabled {opacity:1; cursor:default}
+.vr-grid button:is(:hover:not(:disabled),[aria-pressed=true],:focus-visible) {box-shadow:inset 0 0 0 2px var(--s-accent); background:var(--s-tint)}
+.vr-grid .vr-origin>:first-child {width:85%; height:85%; max-width:calc(85cqi / var(--size)); max-height:calc(85cqi / var(--size))}
+.vr-dialog [data-role],.vr-grid small {
+  width:22px; height:22px; display:grid; place-items:center; border-radius:50%; font-size:12px; color:white; background:#13765e; flex-shrink:0;
+}
+.vr-grid [data-role] {width:calc(76cqi / var(--size)); height:calc(76cqi / var(--size)); font-size:clamp(10px,4cqi,15px)}
+.vr-dialog [data-role=at] {background:#9b5828}
+.vr-dialog [data-role=bring],.vr-dialog [data-role=last] {background:#465d95}
+.vr-grid .vr-origin [data-role] {position:absolute; bottom:0; right:0; width:17px; height:17px; font-size:11px}
+.vr-grid small {border:1px dashed var(--s-muted); color:var(--s-muted); background:none}
+.vr-points {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin:10px 0}
+.vr-points button {display:flex; align-items:center; gap:5px; text-align:left; font-size:12px; padding:6px; border:1px solid var(--s-line); color:inherit; background:var(--s-panel); border-radius:7px}
+.vr-points button[aria-pressed=true] {border-color:var(--s-accent); background:var(--s-tint)}
+.vr-points small {margin-left:auto; font-size:11px; color:var(--s-muted)}
+.vr-fields>label {margin:0 0 10px; min-height:25px}
+.vr-fields>label :is(select,input:not([type=checkbox])) {width:69%; margin-left:auto}
+.vr-fields h3 {font-size:13px; margin:15px 0 10px; border-top:1px solid var(--s-line); padding-top:14px}
+.vr-dialog .vr-pair label {display:flex; align-items:center; min-width:0; flex:1; gap:6px; color:var(--s-muted); white-space:nowrap; font-size:12px}
+.vr-pair {margin-bottom:10px}
+.vr-pair select {flex:1; width:0; min-width:0}
+.vr-footer {
+  position:sticky; bottom:0; z-index:1; justify-content:flex-end; border-top:1px solid var(--s-line);
+  background:var(--s-panel); padding:12px 0; margin:12px 0 -12px;
+}
+.vr-error {margin-top:10px; color:#bc4839}
+@media(max-width:660px) {
+  .vr-columns {grid-template-columns:minmax(0,1fr); gap:12px}
+  .vr-dialog {padding:14px}
+  .vr-grid {max-width:340px; margin:auto}
+  .vr-presets {gap:5px}
+  .vr-presets .button {padding:5px 8px}
+  .vr-points button {flex-wrap:wrap}
+}
