@@ -1,8 +1,11 @@
 import type { BoardTopology } from './board-geometry';
-import type { Cell, GameState, Piece, Project, RuleResult } from './model';
+import type { Cell, GameState, Move, Piece, Project, RuleResult, Side } from './model';
 
 // Only the fixed, build-time module is used outside the sandbox.
 export default function visualGame(project:Project, state:GameState, topology:BoardTopology): {
+  play(move: Move): RuleResult;
+  moves(): Move[];
+  evaluate(side: Side): number;
   initial(): Required<Pick<RuleResult,'pieces'|'data'|'winner'|'turn'>>;
   targets(piece:Piece, preview?:'move'|'capture', blocked?:Map<number,string>): Map<number,{to:Cell;victim?:Piece}>;
 };

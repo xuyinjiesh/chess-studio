@@ -8,7 +8,8 @@ import { runBotTask, validateTrial, type TrialResult } from './bot-task';
 import { initialState } from './engine';
 import { validateRelease } from './gallery-format';
 import { clone, validateProject } from './model';
-import { bestRound, designStrategy, iterateStrategy, outcome } from './strategy-iteration';
+import { designStrategy, iterateStrategy } from './strategy-iteration';
+import { bestRound, outcome } from './strategy-trial';
 import { TEMPLATES } from './templates';
 import { asVisual } from './visual';
 
@@ -109,7 +110,7 @@ describe('paired local trials and model iteration', () => {
     const options = { project: TEMPLATES[3], signal, settings, goal: '', count: 2, rounds: [], progress: vi.fn(), complete: vi.fn() };
     const ctrl = new AbortController(); ctrl.abort();
     await expect(iterateStrategy({ ...options, signal: ctrl.signal })).rejects.toHaveProperty('name', 'AbortError');
-    await expect(iterateStrategy({ ...options, count: 6 })).rejects.toThrow();
+    for (const count of [0, 1.5, 100]) await expect(iterateStrategy({ ...options, count })).rejects.toThrow();
     const terminal = asVisual(clone(TEMPLATES[4])); terminal.pieces = [];
     await expect(iterateStrategy({ ...options, project: terminal })).rejects.toThrow('已结束');
     expect(mock).not.toHaveBeenCalled();

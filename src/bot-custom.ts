@@ -1,15 +1,31 @@
 import type { Cell, GameState, Move, Project, RuleResult, Side } from './model';
 import { createBoardTopology } from './board-geometry';
-import type { SearchAdapter } from './bot-search';
+import { searchGame, type SearchAdapter } from './bot-search';
+import { withStrategy } from './bot-strategy';
+import { runBotTask } from './bot-task';
+
+// Export only trusted worker source. The project arrives separately as data.
+export function customWorkerSource() {
+  return `onmessage = async event => { try {
+    const {project} = event.data;
+    const topology = (${createBoardTopology.toString()})(project.board);
+    const base = (${customAdapter.toString()})(project, topology);
+    const result = await (${runBotTask.toString()})(base, topology, event.data, ${withStrategy.toString()}, ${searchGame.toString()});
+    postMessage({result});
+  } catch(error) { postMessage({error: String(error.message || error)}); } };`;
+}
+
+type CustomHooks = {
+  onMove: (state: GameState, move: Move, project: Project) => RuleResult | Promise<RuleResult>;
+  getLegalMoves?: (state: GameState, project: Project) => Move[] | Promise<Move[]>;
+  evaluate?: (state: GameState, side: Side, project: Project) => number | Promise<number>;
+};
 
 // Self-contained so the same tested adapter can run inside the opaque sandbox.
 // Every hook gets fresh inputs; rule mutations must not corrupt other branches.
-export function customAdapter(project: Project, topology = createBoardTopology(project.board)): SearchAdapter {
-  const hooks = new Function('boardTopology', project.rules.code + '\n;return { onMove: typeof onMove === "function" ? onMove : null, getLegalMoves: typeof getLegalMoves === "function" ? getLegalMoves : null, evaluate: typeof evaluate === "function" ? evaluate : null };')(topology) as {
-    onMove: (state: GameState, move: Move, project: Project) => RuleResult | Promise<RuleResult>;
-    getLegalMoves?: (state: GameState, project: Project) => Move[] | Promise<Move[]>;
-    evaluate?: (state: GameState, side: Side, project: Project) => number | Promise<number>;
-  };
+// In the exported visual simulator, static hooks bypass the script compiler.
+export function customAdapter(project: Project, topology = createBoardTopology(project.board), visualHooks?: CustomHooks): SearchAdapter {
+  const hooks: CustomHooks = visualHooks ?? new Function('boardTopology', project.rules.code + '\n;return { onMove: typeof onMove === "function" ? onMove : null, getLegalMoves: typeof getLegalMoves === "function" ? getLegalMoves : null, evaluate: typeof evaluate === "function" ? evaluate : null };')(topology);
   if (typeof hooks.onMove !== 'function') throw new Error('请定义 onMove(state, move, project)。');
   const validCell = (c: Cell) => c && Number.isInteger(c.row) && Number.isInteger(c.col) && c.row >= 0 && c.col >= 0 && c.row < project.board.rows && c.col < project.board.cols;
   const key = (move: Move) => JSON.stringify(move);

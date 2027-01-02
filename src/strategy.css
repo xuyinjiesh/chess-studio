@@ -22,7 +22,9 @@
 .strategy-line button,.strategy-line select,.strategy-games span,.strategy-weights b {margin-left:auto}
 .strategy-panel .ai-composer .text-button {min-width:0;max-width:65%}
 .studio .strategy-panel .ai-composer textarea {min-height:66px}
-.studio .strategy-panel .ai-composer select {min-width:84px}
+.strategy-count {display:flex;align-items:center;gap:5px;white-space:nowrap;color:var(--s-muted)}
+.studio .strategy-count input {width:58px;padding:5px;border-color:var(--s-line);background:var(--s-panel);color:var(--s-ink);text-align:center}
+.studio .strategy-count input[aria-invalid=true] {border-color:#c75839}
 .studio .strategy-panel .ai-composer:focus-within,.studio .strategy-panel select:focus {border-color:var(--s-accent)}
 .strategy-result .button {margin-top:3px}
 .strategy-panel .ai-composer span {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -36,3 +38,25 @@
 .strategy-weights b {font-variant-numeric:tabular-nums;color:var(--s-ink)}
 .studio .strategy-weights p {margin-top:8px}
 .strategy-panel .error-box {overflow-wrap:anywhere}
+.strategy-panel>* {min-width:0}
+.strategy-modes {display:flex;gap:3px;padding:3px;background:var(--s-soft);border-radius:9px}
+.strategy-modes button {
+  border:0;background:transparent;color:var(--s-muted);flex:1 0 auto;font:inherit;
+  min-height:32px;border-radius:7px;padding:4px 5px;
+}
+.strategy-modes button[aria-pressed=true] {color:var(--s-accent);background:var(--s-panel);box-shadow:var(--s-shadow);font-weight:600}
+.strategy-tools {display:grid;gap:9px;min-width:0}
+.strategy-panel .strategy-line>button:first-child {margin-left:0}
+.studio .strategy-panel .button.full {margin-top:0}
+.studio .strategy-tools .text-button,.studio .strategy-result .text-button {padding:4px 0;font-size:12px}
+.strategy-steps {margin:1px 0;padding-left:1.5em}
+.strategy-steps li {padding:2px 0}
+.strategy-steps li::marker,.strategy-source summary {color:var(--s-accent)}
+.strategy-source summary {cursor:pointer}
+.studio .strategy-panel :is(.strategy-tools,.strategy-source) textarea {
+  width:100%;display:block;font:12px/1.55 ui-monospace,Consolas,monospace;resize:vertical;
+  color:var(--s-ink);background:var(--s-panel);border:1px solid var(--s-line);border-radius:8px;padding:9px;
+}
+.studio .strategy-panel .strategy-source textarea {background:var(--s-soft);margin-top:7px}
+.studio .strategy-tools textarea:focus,.studio .strategy-source textarea:focus {border-color:var(--s-accent)}
+.strategy-tools input[type=file][hidden] {display:none}

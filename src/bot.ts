@@ -1,9 +1,8 @@
-import type { GameState, Project, Side } from './model';
-import { activeStrategy, withStrategy, type BotStrategy } from './bot-strategy';
-import { runBotTask, validateTrial, type BotTask } from './bot-task';
-import { BOT_LIMITS, searchGame, type BotDifficulty, type SearchResult } from './bot-search';
-import { createBoardTopology } from './board-geometry';
-import { customAdapter } from './bot-custom';
+import type { GameState, Project } from './model';
+import { activeStrategy } from './bot-strategy';
+import type { BotTask } from './bot-task';
+import { BOT_LIMITS, type BotDifficulty, type SearchResult } from './bot-search';
+import { customWorkerSource } from './bot-custom';
 import { runSandbox } from './sandbox';
 
 export function validateSearchResult(value: unknown, project: Project): SearchResult {
@@ -16,28 +15,15 @@ export function validateSearchResult(value: unknown, project: Project): SearchRe
 }
 
 export async function chooseBotMove(project: Project, state: GameState, difficulty: BotDifficulty, signal: AbortSignal): Promise<SearchResult> {
-  const result = await execute({ project, state, baseline: activeStrategy(project), limits: BOT_LIMITS[difficulty] }, signal);
+  const result = await executeBotTask({ project, state, baseline: activeStrategy(project), limits: BOT_LIMITS[difficulty] }, signal);
   return validateSearchResult(result, project);
 }
 
-export async function trialGame(project: Project, state: GameState, candidate: BotStrategy, side: Side, signal: AbortSignal) {
-  const trial = { candidate, side, maxPlies: 48 };
-  const limits = { timeMs: 100, maxDepth: 2, maxNodes: 160 };
-  const result = await execute({ project, state, baseline: activeStrategy(project), limits, trial }, signal);
-  return validateTrial(result, trial);
-}
-
-function execute(job: BotTask, signal: AbortSignal): Promise<unknown> {
+export function executeBotTask(job: BotTask, signal: AbortSignal): Promise<unknown> {
   const { project, limits, trial } = job;
   const timeout = limits.timeMs * (trial?.maxPlies ?? 1) + 2000;
   if (project.rules.engine === 'custom') {
-    const workerCode = `onmessage = async event => { try {
-      const {project} = event.data;
-      const topology = (${createBoardTopology.toString()})(project.board);
-      const base = (${customAdapter.toString()})(project, topology);
-      const result = await (${runBotTask.toString()})(base, topology, event.data, ${withStrategy.toString()}, ${searchGame.toString()});
-      postMessage({result});
-    } catch(error) { postMessage({error: String(error.message || error)}); } };`;
+    const workerCode = customWorkerSource();
     return runSandbox<unknown>(workerCode, job, timeout, signal);
   }
   return new Promise((resolve, reject) => {
