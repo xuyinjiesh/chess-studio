@@ -4,7 +4,7 @@ import {freeStep,startFree,type FreePosition} from './free-play';
 import {useFreeTable,useSteps} from './DesignDesk';
 import { useTableFit } from './useTableFit';
 import { type CSSProperties, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Hand, ArrowLeft, RotateCcw, Undo2, Redo2, PanelRightClose, PanelRightOpen, PanelBottomOpen, PanelBottomClose, Users, Share2, Pause, ArrowRight, ChevronLeft, ChevronRight, Trophy, Copy, Download, Play } from 'lucide-react';
+import { X, Hand, ArrowLeft, RotateCcw, Undo2, Redo2, PanelRightClose, PanelRightOpen, PanelBottomOpen, PanelBottomClose, Users, Share2, Pause, ArrowRight, ChevronLeft, ChevronRight, Trophy, Copy, Download, Play } from 'lucide-react';
 import { CustomRulePanel, useCustomPlay } from './custom-play';
 import { PieceIcon } from './Board';
 import { playBoardSound, playMoveSound } from './board-audio';
@@ -254,7 +254,8 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
     if (piece?.side === state.turn) { pick(selected && sameCell(selected, cell) ? undefined : cell); return; }
     if (selected) submit({ from: selected, to: cell });
   }
-  const rulePanel = <CustomRulePanel view={custom.view} error={custom.error} pending={custom.pending} disabled={locked || botControlsSide(options,custom.viewTurn)} onMove={submit} selectedAction={custom.selectedAction} onSelectAction={custom.selectAction}/>;
+  const notice = error || saveError || (custom.error && '规则提示加载失败：'+custom.error);
+  const rulePanel = <CustomRulePanel view={custom.view} error={collapsed?'':custom.error} pending={custom.pending} disabled={locked || botControlsSide(options,custom.viewTurn)} onMove={submit} selectedAction={custom.selectedAction} onSelectAction={custom.selectAction}/>;
   const cursor = replay ?? past.current.length;
   const scratch=useSteps<FreePosition>({pieces:[],hands:{}});
   const freeUI=useFreeTable({project,controls:free?{
@@ -318,10 +319,10 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
             }}/>}
         </div>
         <BoardLegend project={project}/>
-        {collapsed && !free && replay===undefined && <div className="collapsed-tools">
-          {(!!custom.view.actions.length || !!custom.view.choices?.length || custom.error) && rulePanel}
-          {(error||saveError)&&<p role="alert" className="error-box">{error||saveError}</p>}
-        </div>}
+        {collapsed && !free && replay===undefined && <>
+          {(!!custom.view.actions.length || !!custom.view.choices?.length) && <div className="collapsed-tools">{rulePanel}</div>}
+          {notice && <MatchNotice key={notice} message={notice} onDismiss={()=>setError('')}/>}
+        </>}
       </div>
       {!collapsed&&<MatchSplitter/>}
       <aside id="match-panel" hidden={collapsed} className={expanded?'gallery-play-info expanded':'gallery-play-info'} data-panel={panel}>
@@ -446,5 +447,25 @@ function GameMore({entry,project,versions,onCopy}:Pick<PlayerProps,'entry'|'proj
       {entry.credits&&<p>{entry.credits}</p>}
       {entry.sources?.map(source=><a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{source.label} ↗</a>)}
     </section>}
+  </div>;
+}
+
+function MatchNotice({message,onDismiss}:{message:string;onDismiss:()=>void}) {
+  const [hidden,setHidden]=useState(false);
+  const text=useRef<HTMLSpanElement>(null);
+  useLayoutEffect(()=>{
+    const el=text.current;
+    if(!el)return;
+    // Only a scrollable message needs to intercept touches over the board.
+    const observer=new ResizeObserver(()=>{
+      el.style.pointerEvents=el.scrollHeight>el.clientHeight?'auto':'none';
+    });
+    observer.observe(el);
+    return ()=>observer.disconnect();
+  },[hidden]);
+  if(hidden)return null;
+  return <div className="match-notice error-box">
+    <span ref={text} role="alert">{message}</span>
+    <button className="icon-button" aria-label="关闭提示" onClick={()=>{setHidden(true);onDismiss();}}><X size={16}/></button>
   </div>;
 }

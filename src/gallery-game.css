@@ -61,6 +61,15 @@
 .match-splitter:is(:hover,:focus-visible)::after {background:var(--s-accent)}
 .gallery-page .gallery-player .gallery-fit .game-table-board {max-width:none}
 .gallery-page .gallery-play-board .board-legend {margin:4px 0;max-height:10dvh;overflow:auto}
+.gallery-player.panel-closed .gallery-play-board {position:relative}
+.gallery-play-board .match-notice {
+  position:absolute;z-index:20;top:8px;right:8px;max-width:min(360px,calc(100% - 16px));
+  display:flex;align-items:center;gap:6px;margin:0;padding:4px 4px 4px 12px;
+  font-size:13px;line-height:1.5;pointer-events:none;
+}
+.match-notice span {max-height:24dvh;overflow:auto}
+.match-notice button {pointer-events:auto;flex:none;color:inherit;width:36px;height:36px}
+[data-gallery-ink] .gallery-play-board .match-notice {background:white;color:black;border:2px solid black}
 .gallery-play-board .collapsed-tools {max-height:24dvh;overflow:auto;align-self:center}
 .gallery-play-board .collapsed-tools .custom-rule-panel {
   display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;background:none;border:0;padding:2px;margin:0;

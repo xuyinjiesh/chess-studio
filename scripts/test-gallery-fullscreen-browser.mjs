@@ -113,6 +113,25 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   for (const id of ['onitama', 'incident-chess', 'wrestle-chess', 'football', 'hex', 'mini-eternal', 'intransitive']) {
     await open(id); await button('收起面板').click(); await fits();
+    if (id === 'mini-eternal') {
+      for (const width of [1440,825,390]) {
+        await page.getByLabel('外观主题').selectOption(width===825?'ink':'light');
+        await page.setViewportSize({width,height:width===390?844:width===825?1100:1000});
+        const confirm=button('确认布阵');
+        await expect(confirm).toBeInViewport();
+        await fits();
+        const before=await grid.boundingBox(), action=await confirm.boundingBox();
+        await cell(2,2).click();
+        await expect(page.locator('.gallery-play-board [role=alert]')).toContainText('布阵时');
+        await fits();
+        assert.deepEqual(await grid.boundingBox(),before);
+        assert.deepEqual(await confirm.boundingBox(),action);
+        await button('关闭提示').click();
+        await expect(page.locator('.gallery-play-board [role=alert]')).toHaveCount(0);
+        assert.deepEqual(await grid.boundingBox(),before);
+      }
+      await page.setViewportSize({width:1440,height:1000});
+    }
     if (id === 'onitama') {
       await expect(page.locator('.game-table')).toBeVisible();
       await page.getByRole('button', { name: '抽取招式 · 开始对局' }).click();
