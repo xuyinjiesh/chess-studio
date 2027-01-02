@@ -10,7 +10,8 @@ import { pieceBoxSides, returnsToHand } from './piece-box';
 import { CostumeEditor } from './CostumeEditor';
 import { coord, pieceSymbol, sideLabel, type PieceType, type Project, type Side } from './model';
 import { ENGINE_NAMES } from './templates';
-import { asVisual, defaultRule, movementTemplate, type MovementTemplateId, type PieceRule, type VisualEvent } from './visual';
+import { PlaceRules } from './PlaceRules';
+import { actionFor, asVisual, defaultRule, movementTemplate, type MovementTemplateId, type PieceRule, type VisualEvent } from './visual';
 import { AreaRules } from './AreaRules';
 import { SpecialMoves } from './SpecialMoves';
 import { TemplateShelf } from './piece-templates-ui';
@@ -21,10 +22,12 @@ type Props = {
   type: string;
   side: Side;
   update: (project: Project) => void;
+  dropCount?:number;
   blocked?:ReadonlyMap<number,string>;
   onAI: () => void;
   onPlace: () => void;
   onHandSettings: () => void;
+  onMatch: () => void;
   onPreview: (mode:'move'|'capture'|'legal') => void;
 };
 
@@ -41,18 +44,19 @@ function options(items: Record<string,string>) {
   return Object.entries(items).map(([id,name]) => <option key={id} value={id}>{name}</option>);
 }
 
-function TriggerEditor({events,type,project,onChange}:{
+function TriggerEditor({events,type,project,onChange,action}:{
+  action:PieceRule['action'];
   events:VisualEvent[];type:string;project:Project;onChange:(next:VisualEvent[])=>void;
 }) {
   const promotionTargets = project.pieceTypes.filter(t=>t.id!==type);
   return <section>
     <div className="pi-line">
       <h3><Zap size={15}/>触发与效果</h3>
-      <button className="pi-link" disabled={events.length>=16} onClick={()=>onChange([...events,{when:'capture',effect:'again'}])}>
+      <button className="pi-link" disabled={events.length>=16} onClick={()=>onChange([...events,{when:action==='fixed'?'death':action==='place'?'deploy':'capture',effect:'again'}])}>
         <Plus size={14}/>添加触发器
       </button>
     </div>
-    {!events.length&&<p className="pi-note">例如，吃子后再次行动，或到达底线时升变。</p>}
+    {!events.length&&<p className="pi-note">{action==='place'?'例如，落子后额外行动一次。':action==='fixed'?'例如，被吃时己方落败。':'例如，吃子后再次行动，或到达底线时升变。'}</p>}
     {events.length>1&&<p className="pi-note">同时触发时，按从上到下的顺序执行。</p>}
     {events.map((event,i)=>{
       const selected = event.type ? [event.type,...(event.alternatives||[])] : [];
@@ -69,8 +73,9 @@ function TriggerEditor({events,type,project,onChange}:{
       return <div key={i} className="pi-event">
         <div className="pi-line">
           <label>当<select aria-label="触发条件" value={event.when} onChange={e=>change({when:e.target.value as VisualEvent['when']})}>
-            {Object.entries(conditions).map(([id,name])=><option key={id} value={id} disabled={id==='enter'&&!project.regions.length}>
-              {name}{id==='enter'&&!project.regions.length?'（请先创建区域）':''}
+            {Object.entries(conditions).filter(([k])=>event.when===k||(action==='fixed'?['start','death'].includes(k):
+              action==='place'?!['move','capture'].includes(k):action!=='move'||k!=='deploy')).map(([id,name])=><option key={id} value={id} disabled={id==='enter'&&!project.regions.length}>
+              {id==='deploy'?'落子后':name}{id==='enter'&&!project.regions.length?'（请先创建区域）':''}
             </option>)}
           </select></label>
           {i>0&&<button title="上移触发器" aria-label="上移触发器" onClick={()=>{
@@ -158,7 +163,7 @@ function BlockedList({project,blocked}:Pick<Props,'project'|'blocked'>) {
   </details>;
 }
 
-function PieceEditor({project,type,side,blocked,update,onAI,onPlace,onPreview,onHandSettings}:Props) {
+function PieceEditor({project,type,side,dropCount,blocked,update,onAI,onPlace,onPreview,onHandSettings,onMatch}:Props) {
   const piece = project.pieceTypes.find(t=>t.id===type);
   const [editing,setEditing] = useState(piece?.name==='新棋子');
   const [showTemplates,setShowTemplates]=useState(false);
@@ -168,9 +173,12 @@ function PieceEditor({project,type,side,blocked,update,onAI,onPlace,onPreview,on
   const hex = project.board.pattern==='hex';
   const visual = project.rules.engine==='custom' ? project.rules.visual : undefined;
   const rule = visual?.pieces[type] ?? defaultRule(project,type);
+  const action=actionFor(project,type,rule);
+  const moving=action==='move'||action==='both', placing=action==='place'||action==='both';
   const captureSides = visual?.captureToHand ? pieceBoxSides(project) : [];
   const updateRule = (patch:Partial<PieceRule>) => {
-    if(patch.mode==='same'||patch.mode==='none'||patch.move&&(patch.capture||rule.mode==='same'))onPreview('legal');
+    if(patch.action||patch.drop)onPreview('legal');
+    else if(patch.mode==='same'||patch.mode==='none'||patch.move&&(patch.capture||rule.mode==='same'))onPreview('legal');
     else if(patch.mode||patch.capture)onPreview('capture');
     else if(patch.move||patch.doubleStep!==undefined)onPreview('move');
     const next = asVisual(project), spec = next.rules.visual!;
@@ -188,15 +196,24 @@ function PieceEditor({project,type,side,blocked,update,onAI,onPlace,onPreview,on
         <button onClick={()=>setEditing(!editing)} aria-expanded={editing} title="编辑名称和外观">
           <strong>{piece.name||'未命名棋子'}</strong><Pencil size={13}/>
         </button>
-        <p title={'棋盘上同类共 '+count+' 枚'}>{sideLabel(project,side)} · {count} 枚</p>
+        <p title={'棋盘上同类共 '+count+' 枚'}>{sideLabel(project,side)} · {dropCount===undefined?count+' 枚':dropCount+' 个落点'}</p>
       </div>
       <button className="pi-action" title="收藏棋子、复用走法与吃子条件" aria-expanded={showTemplates}
         onClick={()=>setShowTemplates(!showTemplates)}><Library size={14}/>走法模板</button>
       <button className="pi-action" title="在棋盘放置同类棋子" onClick={onPlace}>放置</button>
       <button className="pi-action pi-ai" title="让 AI 协助修改这个棋子" onClick={onAI}><Sparkles size={14}/>AI</button>
     </div>
-    <BlockedList project={project} blocked={blocked}/>
-    {showTemplates&&!hex&&<div className="pi-templates" role="group" aria-label="经典走法">
+    <label className="pi-line pl-action">行动方式<select value={action} onChange={e=>{
+      const next=e.target.value as PieceRule['action'];
+      updateRule({action:next,...((next==='place'||next==='both')&&!rule.drop?{drop:{supply:placing?'hand':'free',area:rule.zone}}:{})});
+    }}><option value="move">走子</option><option value="place">落子</option><option value="both">走子与落子</option><option value="fixed">固定</option></select></label>
+    {(moving||placing)&&<BlockedList project={project} blocked={blocked}/>}
+    {placing&&<PlaceRules rule={rule} project={project} icon={icon} save={drop=>updateRule({action,drop})} boxes={onHandSettings} match={onMatch}/>}
+    {dropCount===0&&<p className="pi-notice">当前阵营没有合法落点，请检查布局、落子条件和棋子来源。</p>}
+    {action==='fixed'&&<p className="pi-notice">仅参与布局和被动触发，不能主动走子或落子。</p>}
+    {(rule.immune||project.pieceTypes.length>1&&Object.values(visual?.pieces||{}).some(r=>r.drop?.bracket))&&
+      <label className="pi-check pl-immune"><input type="checkbox" checked={!!rule.immune} onChange={e=>updateRule({immune:e.target.checked})}/>抵抗夹击，阻断夹击路线</label>}
+    {showTemplates&&moving&&!hex&&<div className="pi-templates" role="group" aria-label="经典走法">
       <p>点击复制移动和吃子规则，保留外观与触发器。</p>
       {templates.map(([id,name,note])=><button key={id} onClick={()=>{
         updateRule(movementTemplate(id));
@@ -214,8 +231,8 @@ function PieceEditor({project,type,side,blocked,update,onAI,onPlace,onPreview,on
     {editing&&<Appearance side={side} project={project} piece={piece} onChange={patch=>update({...project,pieceTypes:project.pieceTypes.map(t=>t.id===type?{...t,...patch}:t)})}/>}
     {!visual&&project.rules.engine==='xiangqi'&&<p className="pi-notice">编辑走法后将启用可视化规则，保留九宫、过河走法和将帅照面。</p>}
     {!visual&&project.rules.engine==='chess'&&<p className="pi-notice">编辑走法后将启用可视化规则，保留易位、吃过路兵和胜负判定。</p>}
-    {!visual&&!['chess','xiangqi'].includes(project.rules.engine)&&<p className="pi-notice">更改走法或触发器后，整局将从{ENGINE_NAMES[project.rules.engine]}切换为可视化规则，特殊规则需重新配置。</p>}
-    {side==='black'&&<p className="pi-notice">以下走法图向上代表{sideLabel(project,side)}的前进方向。</p>}
+    {!visual&&project.rules.engine==='custom'&&<p className="pi-notice">更改走法或触发器后，整局将从{ENGINE_NAMES[project.rules.engine]}切换为可视化规则，特殊规则需重新配置。</p>}
+    {moving&&<>{side==='black'&&<p className="pi-notice">以下走法图向上代表{sideLabel(project,side)}的前进方向。</p>}
     <section>
       <RangeEditor key={revision} types={project.pieceTypes} board={project.board} caption="移动范围" clearFirstStep={firstStep?()=>updateRule({doubleStep:false}):undefined} hex={hex} icon={icon} range={rule.move} onChange={move=>updateRule({move})}/>
       {!hex&&rule.move.dirs.includes(2)&&<label className="pi-check pi-double"><input type="checkbox" checked={!!firstStep}
@@ -246,7 +263,8 @@ function PieceEditor({project,type,side,blocked,update,onAI,onPlace,onPreview,on
       change={patch=>{onPreview('legal');updateRule(patch);}}/>
     <SpecialMoves project={project} type={type} icon={icon} moves={rule.specials||[]}
       save={specials=>{onPreview('legal');updateRule({specials});}}/>
-    <TriggerEditor events={rule.events} type={type} project={project} onChange={events=>updateRule({events})}/>
+    </>}
+    <TriggerEditor action={action} events={rule.events} type={type} project={project} onChange={events=>updateRule({events})}/>
     {pending&&<Modal title="切换到可视化规则？" onClose={()=>setPending(undefined)}>
       <div className="modal-body">
         <p>这次编辑将替换整个项目的 JavaScript 脚本。原脚本中的走法和技能不会自动转换。建议先导出原项目。</p>

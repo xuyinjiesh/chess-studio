@@ -54,6 +54,8 @@ export function boxCount(project:Project, {type,side}:Stock) {
   if(project.ui.handSides?.includes(side)===false)return 0;
   if(usesStoneSupply(project) && type===project.pieceTypes[0].id)return Infinity;
   const visual=project.rules.visual;
+  const rule=visual?.pieces[type];
+  if(rule?.drop?.supply==='free' && (rule.action==='place'||rule.action==='both') && project.ui.handSides?.includes(side))return Infinity;
   if(visual?.infinite?.[side].includes(type))return Infinity;
   const hand=visual?.hands[side];
   return hand && Object.hasOwn(hand,type) ? hand[type] : 0;

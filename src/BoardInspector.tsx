@@ -230,11 +230,15 @@ function HandSettings({project,update,setTool}: Pick<Props,'project'|'update'|'s
   }
   function change(patch: Partial<Pick<VisualSpec,'recall'|'captureToHand'|'hands'|'infinite'>>) {
     if(project.rules.engine==='custom' ? !allowVisual(project)
-      : !confirm('修改手牌规则会切换为可视化规则，原有内置玩法的特殊判定将不再生效。继续吗？'))return;
+      : !confirm('修改手牌规则会切换为可视化规则。继续吗？继续吗？'))return;
     update({...next,ui:{...next.ui,handSides:hasBoxes?active:sides},rules:{...next.rules,visual:{...config,...patch}}});
     setTool('select');
   }
   function stock(id:string,name:string,side:Side) {
+    const rule=config.pieces[id];
+    if (rule.drop?.supply==='free'&&(rule.action==='place'||rule.action==='both'))
+      return <span key={side} title="在棋子规则中切换为从棋盒取用">∞ 直接落子</span>;
+    if (rule.action==='fixed'||rule.action==='move') return <span key={side} title="该棋种不能落子">—</span>;
     const unlimited = infinite[side].includes(id);
     const n = Object.hasOwn(hands[side],id) ? hands[side][id] : 0;
     const label = sideLabel(project,side)+name;

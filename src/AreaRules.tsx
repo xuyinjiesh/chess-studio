@@ -11,7 +11,7 @@ type Props={
 };
 const uses={both:'移动和吃子',move:'仅移动',capture:'仅吃子'};
 
-function AreaSelect({project,value,label,change,optional}:{
+export function AreaSelect({project,value,label,change,optional}:{
   project:Project;value?:Area;label:string;change:(area:Area|undefined)=>void;optional?:boolean;
 }) {
   const custom=value && 'region' in value ? value:undefined;

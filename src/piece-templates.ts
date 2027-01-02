@@ -15,7 +15,7 @@ function ranges(rule:PieceRule) {
 }
 
 function areas(rule:PieceRule) {
-  return [rule.zone,...(rule.conditional||[]).map(c=>c.when)];
+  return [rule.zone,rule.drop?.area,...(rule.conditional||[]).map(c=>c.when)];
 }
 
 // Templates carry data only. Never copy code, a game state or the source board.
@@ -26,6 +26,7 @@ export function makeTemplate(source:Project, type:string, kind:TemplateKind):Pie
   if(!piece || !rule) throw new Error('仅可收藏可视化规则的棋子。');
   if(kind==='movement') {rule.events=[];delete rule.placement;}
   const typeIds = new Set(rule.events.flatMap(e=>[e.type,...(e.alternatives||[])]));
+  for(const k of ['anchor','target','convert'] as const) typeIds.add(rule.drop?.bracket?.[k]);
   for(const move of rule.specials||[]) typeIds.add(move.type);
   for(const t of rule.threats||[]) typeIds.add(t.type);
   for(const range of ranges(rule)) {
@@ -71,6 +72,8 @@ export function applyTemplate(project:Project, template:PieceTemplate, target?:s
   const spec = next.rules.visual!;
   const rule = structuredClone(template.rule);
   const remap = (ref:string) => ref===piece.id ? id : resolve(ref,template.types,project.pieceTypes,'棋子');
+  const b=rule.drop?.bracket;
+  if(b) for(const k of ['anchor','target','convert'] as const) if(b[k]) b[k]=remap(b[k]);
   for(const t of rule.threats||[]) t.type=remap(t.type);
   for(const a of areas(rule)) if(a&&'region' in a) a.region=resolve(a.region,template.regions,project.regions,'区域');
   for(const range of ranges(rule)) {

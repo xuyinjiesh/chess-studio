@@ -1,3 +1,9 @@
+.cell .pl-ghost {position:absolute;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none}
+.pl-ghost>:first-child {opacity:.57;width:84%;height:84%}
+.pl-ghost b {position:absolute;right:0;bottom:0;background:var(--accent);color:white;border:1px solid white;min-width:32%;height:32%;border-radius:1em;display:grid;place-items:center;font-size:clamp(10px,21cqi,16px)}
+.piece-sprite[data-impact]::after {content:'';position:absolute;inset:5%;border-radius:50%;border:3px solid var(--accent);box-shadow:0 0 0 1px #fff,inset 0 0 0 1px #fff}
+.piece-sprite[data-impact=anchor]::after {border-style:dashed;border-width:2px}
+[data-gallery-ink] .piece-sprite[data-impact]::after {border-color:#000}
 .vr-fold {border-top:1px solid var(--s-line);padding:11px 0}
 .vr-fold summary {display:flex;align-items:center;gap:7px;min-height:26px;cursor:pointer;list-style:none;font-size:13px;font-weight:650}
 .vr-fold summary::-webkit-details-marker {display:none}
@@ -49,6 +55,9 @@
 .vr-match :is(input[type=number],select),.vr-dialog :is(input:not([type=checkbox]),select) {
   background:var(--s-panel); color:var(--s-ink); height:34px; min-width:0; padding:0 8px; border:1px solid var(--s-line); border-radius:7px; font-size:13px;
 }
+.vr-match .pl-weights {padding:6px 0 0;border:0}
+.vr-match .pl-weights label {justify-content:space-between;overflow-wrap:anywhere}
+.vr-match .pl-weights input {flex-shrink:0}
 .vr-match select {margin-left:auto; width:45%}
 .vr-match input[type=number] {width:66px}
 .vr-match p,.vr-dialog p {color:var(--s-muted); font-size:12px; line-height:1.6; margin:4px 0}

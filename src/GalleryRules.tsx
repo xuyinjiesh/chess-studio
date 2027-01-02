@@ -4,7 +4,7 @@ import { PieceIcon } from './Board';
 import type { GalleryEntry } from './gallery-format';
 import { coord, pieceSymbol, sameCell, sideLabel, type Cell, type GameState, type PieceType, type Project, type Side } from './model';
 import type { PieceRule, RangeRule } from './visual-schema';
-import { areaName } from './visual';
+import { actionFor, areaName } from './visual';
 import { rangePoint, rayAt, splitRange } from './range-map';
 import { editableRange, groupAt, midpointPreset } from './range-conditions';
 import { pieceBoxSides, returnsToHand } from './piece-box';
@@ -131,11 +131,17 @@ function SpecialGuide({project,rule}:{project:Project;rule:PieceRule}) {
 function OutcomeGuide({project}:{project:Project}) {
   const m=project.rules.visual?.match;
   if (!m) return null;
+  const ban=m.line?.forbidden;
   const reset=m.reset?.map(id=>typeName(project,id)).join('、');
   return <details>
     <summary>胜负与和棋</summary>
     {m.royal&&<p>核心棋子为{typeName(project,m.royal)}。{m.protect!==false&&'禁止送将或直接吃掉核心棋子。'}{m.mate!==false&&'被将死判负。'}</p>}
-    <p>{m.royal&&m.mate!==false?'其他':''}无合法行动时，{m.stuck==='lose'?'当前方负':m.stuck==='win'?'当前方胜':'和棋'}。</p>
+    {m.line&&<p>同色{m.line.exact?'恰好':'至少'}连成 {m.line.length} 枚获胜。</p>}
+    {ban&&<p>{ban.side==='both'?'双方':sideLabel(project,ban.side)}禁手 · {[ban.overline&&'长连',ban.doubleThree&&'三三',ban.doubleFour&&'四四'].filter(Boolean).join('、')}。恰好成线优先。</p>}
+    <p>{m.royal&&m.mate!==false?'其他':''}无合法行动时，{m.stuck==='pass'?'自动跳过，双方均不能行动时'+(m.score?'计分':'和棋'):m.stuck==='score'?'立即计分':m.stuck==='lose'?'当前方负':m.stuck==='win'?'当前方胜':'和棋'}。</p>
+    {m.score&&<p>盘上每子 1 分，{m.score.order==='more'?'高':'低'}分胜，同分和棋。
+      {m.score.types.map(t=>typeName(project,t.type)+'计 '+t.value+' 分。')}
+      {m.score.regions.map(t=>project.regions.find(r=>r.id===t.region)?.name+'每子加 '+t.value+' 分。')}</p>}
     {m.repeat&&<p>局面重复 {m.repeat} 次{m.pursuit?.warn?'时提醒，再循环一次裁决':'时裁决'}。
       {m.pursuit?.check&&'单方长将判负。'}{m.pursuit?.chase&&'单方长捉判负。'}
       {m.pursuit?.check&&m.pursuit.chase&&'优先判长将。'}其他情况和棋。</p>}
@@ -147,7 +153,20 @@ function OutcomeGuide({project}:{project:Project}) {
 function VisualGuide({project,piece,rule,side}:{project:Project;piece:PieceType;rule:PieceRule;side:Side}){
   const first=project.board.pattern!=='hex'&&rule.doubleStep&&rule.move.dirs.includes(2)&&!rule.move.skip?.some(c=>c.row===-2&&!c.col);
   const hand=pieceBoxSides(project).includes(side);
+  const action=actionFor(project,piece.id,rule);
+  const moving=action==='move'||action==='both';
+  const b=rule.drop?.bracket;
   return <div className="gr-visual">
+    {action==='fixed'&&<p>固定棋子，不能主动行动。</p>}
+    {(action==='place'||action==='both')&&<div className="gr-notes">
+      <strong>{rule.drop?.supply==='free'?'直接落子':'从棋盒取用'} · {b&&!b.optional?'必须形成夹击':'空格落子'}</strong>
+      {rule.drop?.area&&<p>落子限{areaName(project,rule.drop.area)}。</p>}
+      {b&&<p>{b.dirs.map(d=>(project.board.pattern==='hex'?'→↗↖←↙↘':'→↗↑↖←↙↓↘')[d]).join(' ')} ·
+        每线夹住 {b.min} – {b.max??'∞'} 枚敌方{typeName(project,b.target)||'棋子'}，由己方{typeName(project,b.anchor)||'棋子'}封住。
+        {{flip:'翻转为己方',convert:'转为己方'+typeName(project,b.convert),hand:'收入己方棋盒',remove:'移出棋盘'}[b.effect]}{b.chain?'，继续连锁夹击':''}。</p>}
+    </div>}
+    {rule.immune&&<p>不受夹击影响。</p>}
+    {moving&&<>
     <RangeView project={project} source={rule.move} icon={iconFor(piece,side)} caption="移动范围" first={first}/>
     {rule.mode!=='same'&&rule.mode!=='none'&&<RangeView project={project} source={rule.capture} icon={iconFor(piece,side)} caption="吃子范围" jump={rule.mode==='jump'}/>}
     {rule.conditional?.map((c,i)=><details key={'condition'+i}>
@@ -159,12 +178,15 @@ function VisualGuide({project,piece,rule,side}:{project:Project;piece:PieceType;
       <p>对方走完后，指定棋种不能留在威胁范围内。</p>
       <RangeView project={project} source={t.range} icon={iconFor(piece,side)} caption="威胁范围"/>
     </details>)}
+    </>}
     <div className="gr-notes">
+      {moving&&<>
       {rule.zone&&<p>活动区域 · {areaName(project,rule.zone)}</p>}
       <strong>{modeLabels[rule.mode]}</strong>
       <p>图中向上代表己方前进方向，∞ 表示不限距离。</p>
       {project.rules.visual?.captureToHand&&hand&&rule.mode!=='none'&&<p>吃子后可转为己方手牌。</p>}
       <SpecialGuide project={project} rule={rule}/>
+      </>}
       {rule.events.map((event,i)=><p className="gr-trigger" key={i}><Zap size={14}/><span>
         {eventLabels[event.when]}{event.when==='enter'?'「'+project.regions.find(r=>r.id===event.region)?.name+'」':''} → {effectLabels[event.effect]}{typeName(project,event.type)}{event.alternatives?.map(id=>' / '+typeName(project,id)).join('')}{event.alternatives?'（任选其一）':''}
         {event.when==='death'&&event.effect==='promote'?'并返回手牌':''}

@@ -313,6 +313,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
             selectedAction={custom.selectedAction} onSelect={action=>{setSelected(undefined);custom.selectAction(action);}} onMove={submit}
             board={{
               project, pieces:state.pieces, pending:custom.pending, markers:custom.view.markers, selected:panel==='pieces'?inspected:selected,
+              dropPreview:locked||guideOpen?undefined:custom.dropPreview,
               hints:!locked && project.ui.showHints ? project.rules.engine === 'custom' ? custom.hints(selected) : hints(project, state, selected) : [],
               lastMove:state.history.at(-1), onCell:click, onDrop:(from,to)=>submit({from,to}), onPick:guideOpen?undefined:pick,
               canDrag:p=>!locked && p.side===state.turn && custom.canDrag(p) && !botControlsSide(options,state.turn), tool:'play'

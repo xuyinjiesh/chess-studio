@@ -3,6 +3,8 @@ import type { Cell, GameState, Move, Piece, Project, RuleResult, Side } from './
 
 // Only the fixed, build-time module is used outside the sandbox.
 export default function visualGame(project:Project, state:GameState, topology:BoardTopology): {
+  drops(index:number,blocked?:Map<number,string>):Iterable<Move>;
+  placement(to:Cell,type:string):{error?:string;hits?:Piece[];ends?:Piece[]};
   play(move: Move): RuleResult;
   moves(): Move[];
   promotionOptions(move:Move): string[];

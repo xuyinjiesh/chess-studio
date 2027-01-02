@@ -72,14 +72,26 @@ export type Pursuit = {
   priority:string[];
   warn?:boolean;
 };
+export type Bracket = {
+  dirs:number[]; min:number; max?:number;
+  target?:string; anchor?:string;
+  effect:'flip'|'remove'|'hand'|'convert'; convert?:string;
+  optional?:boolean; chain?:boolean;
+};
+export type Drop = {supply:'free'|'hand'; area?:Area; bracket?:Bracket};
+export type Forbidden = {side:Side|'both';overline?:boolean;doubleThree?:boolean;doubleFour?:boolean};
+export type Line = {length:number;exact?:boolean;forbidden?:Forbidden};
+export type Score = {order:'more'|'less';types:{type:string;value:number}[];regions:{region:string;value:number}[]};
 export type MatchRules = {
+  line?:Line;
+  score?:Score;
   setup?:boolean;
   pursuit?:Pursuit;
   checkLimit?:number;
   royal?: string;
   protect?: boolean;
   mate?: boolean;
-  stuck?: 'draw' | 'lose' | 'win';
+  stuck?: 'draw' | 'lose' | 'win' | 'pass' | 'score';
   repeat?: number;
   quiet?: number;
   reset?: string[];
@@ -90,6 +102,10 @@ export type MatchRules = {
 // constraints validate a setup only, never movement during play.
 export type Placement = {limit?:number;cells?:Cell[];homeFile?:boolean};
 export type PieceRule = {
+  // Absent on v1 designs that enabled drops by adding stock to a box.
+  action?:'move'|'place'|'both'|'fixed';
+  drop?:Drop;
+  immune?:boolean;
   placement?:Placement;
   zone?:Area;
   conditional?:ConditionalRange[];
@@ -161,7 +177,33 @@ export function readSpecial(raw: unknown, types: Set<string>): SpecialMove {
   return move;
 }
 
-function readMatch(raw:unknown,types:Set<string>):MatchRules {
+function readDrop(raw:unknown,types:Set<string>,regions:Set<string>,hex:boolean):Drop {
+  if (!object(raw)||!oneOf(raw.supply,'free','hand')) throw new Error('请选择落子来源。');
+  const drop:Drop={supply:raw.supply};
+  if (raw.area!==undefined) drop.area=readArea(raw.area,regions);
+  if (raw.bracket===undefined) return drop;
+  const b=raw.bracket, size=hex?6:8;
+  if (!object(b)||!oneOf(b.effect,'flip','remove','hand','convert')||!Array.isArray(b.dirs)||
+      !b.dirs.length||b.dirs.length>size||!b.dirs.every(d=>integer(d,0,size-1))||
+      !integer(b.min,1,22)||b.max!==undefined&&!integer(b.max,b.min,22))
+    throw new Error('请检查夹击方向和每条线的夹子数量。');
+  const bracket:Bracket={effect:b.effect,min:b.min,dirs:[...new Set<number>(b.dirs)]};
+  if (b.max!==undefined) bracket.max=b.max;
+  for (const k of ['target','anchor','convert'] as const) {
+    if (b[k]===undefined) continue;
+    if (typeof b[k]!=='string'||!types.has(b[k])) throw new Error('夹击使用了不存在的棋种。');
+    bracket[k]=b[k];
+  }
+  if (b.effect==='convert'&&!bracket.convert) throw new Error('请选择夹击转换的棋种。');
+  for (const k of ['optional','chain'] as const) {
+    if (b[k]===undefined) continue;
+    if (typeof b[k]!=='boolean') throw new Error('夹击条件无效。');
+    bracket[k]=b[k];
+  }
+  return {...drop,bracket};
+}
+
+function readMatch(raw:unknown,types:Set<string>,regions:Set<string>):MatchRules {
   if (!object(raw)) throw new Error('对局规则无效。');
   const match:MatchRules={};
   if (raw.royal!==undefined) {
@@ -174,8 +216,41 @@ function readMatch(raw:unknown,types:Set<string>):MatchRules {
     match[k]=raw[k];
   }
   if (raw.stuck!==undefined) {
-    if (!oneOf(raw.stuck,'draw','lose','win')) throw new Error('没有合法行动时的判定无效。');
+    if (!oneOf(raw.stuck,'draw','lose','win','pass','score')) throw new Error('没有合法行动时的判定无效。');
     match.stuck=raw.stuck;
+  }
+  if (raw.line!==undefined) {
+    const l=raw.line;
+    if (!object(l)||!integer(l.length,3,24)||l.exact!==undefined&&typeof l.exact!=='boolean')
+      throw new Error('连珠数量应为 3–24。');
+    match.line={length:l.length,...(l.exact!==undefined?{exact:l.exact}:{})};
+    if (l.forbidden!==undefined) {
+      const f=l.forbidden;
+      if (!object(f)||!oneOf(f.side,'black','white','both')) throw new Error('禁手阵营无效。');
+      const forbidden:Forbidden={side:f.side};
+      for (const k of ['overline','doubleThree','doubleFour'] as const) {
+        if (f[k]===undefined) continue;
+        if (typeof f[k]!=='boolean'||f[k]&&k!=='overline'&&l.length!==5) throw new Error('三三、四四禁手需使用五连。');
+        forbidden[k]=f[k];
+      }
+      match.line.forbidden=forbidden;
+    }
+  }
+  if (raw.score!==undefined) {
+    const s=raw.score;
+    if (!object(s)||!oneOf(s.order,'more','less')) throw new Error('计分方式无效。');
+    function weights(items:unknown,key:'type'|'region',ids:Set<string>):[string,number][] {
+      if (!Array.isArray(items)||items.length>ids.size) throw new Error('计分项目无效。');
+      const seen=new Set<string>();
+      return items.map((item:unknown)=>{
+        if (!object(item)||typeof item[key]!=='string'||!ids.has(item[key])||seen.has(item[key])||!integer(item.value,-99,99))
+          throw new Error('检查计分对象是否重复，以及分值是否为 −99 至 99 的整数。');
+        seen.add(item[key]);
+        return [item[key],item.value];
+      });
+    }
+    match.score={order:s.order,types:weights(s.types,'type',types).map(([type,value])=>({type,value})),
+      regions:weights(s.regions,'region',regions).map(([region,value])=>({region,value}))};
   }
   if (raw.repeat!==undefined) {
     if (!integer(raw.repeat,2,99)) throw new Error('重复局面次数应在 2–99 之间。');
@@ -359,6 +434,15 @@ export function validateVisual(raw: unknown, types: Set<string>, regions: Set<st
     if (rule.specials!==undefined && (!Array.isArray(rule.specials)||rule.specials.length>16))
       throw new Error('每种棋子最多设置 16 个特殊走法。');
     const extra:Partial<PieceRule>={};
+    if (rule.action!==undefined) {
+      if (!oneOf(rule.action,'move','place','both','fixed')) throw new Error('棋子行动方式无效。');
+      extra.action=rule.action;
+    }
+    if (rule.immune!==undefined) {
+      if (typeof rule.immune!=='boolean') throw new Error('夹击保护设置无效。');
+      extra.immune=rule.immune;
+    }
+    if (rule.drop!==undefined) extra.drop=readDrop(rule.drop,types,regions,hex);
     if (rule.placement!==undefined) extra.placement=readPlacement(rule.placement);
     if (rule.zone!==undefined) extra.zone=readArea(rule.zone,regions);
     if (rule.conditional!==undefined) {
@@ -390,7 +474,7 @@ export function validateVisual(raw: unknown, types: Set<string>, regions: Set<st
     }));
   }
   const spec:VisualSpec = {pieces,hands:{white:hand(raw.hands.white),black:hand(raw.hands.black)}};
-  if (raw.match!==undefined) spec.match=readMatch(raw.match,types);
+  if (raw.match!==undefined) spec.match=readMatch(raw.match,types,regions);
   if (raw.recall !== undefined) {
     if (typeof raw.recall !== 'boolean') throw new Error('棋盒收回选项无效。');
     spec.recall = raw.recall;

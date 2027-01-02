@@ -2,15 +2,16 @@
 import { horseSteps } from './range-map';
 import { createBoardTopology } from './board-geometry';
 import type { Cell, GameState, Piece, Project, Side } from './model';
-import type { Area, ConditionalRange, Threat, MatchRules, SpecialMove, PieceRule, RangeRule, VisualSpec } from './visual-schema';
+import type { Bracket, Area, ConditionalRange, Threat, MatchRules, SpecialMove, PieceRule, RangeRule, VisualSpec } from './visual-schema';
 import visualGame from './visual-runtime.js';
 import source from './visual-runtime.js?raw';
+import linesSource from './visual-lines.js?raw';
 
 export type { ConditionCell, LandingCondition, PathRule, PieceRule, RangeRule, VisualSpec, VisualEvent } from './visual-schema';
 
 // Ship a stable source copy with the project. This does not depend on the
 // bundler's function names and never splices user-edited text into the script.
-export const VISUAL_CODE = source.replace(/^export default /m, '') + `
+export const VISUAL_CODE = source.replace(/^import .*visual-lines\.js';/m,()=>linesSource.replace('export function','function')).replace(/^export default /m, '') + `
 function onMove(state, move, project) {
   return visualGame(project,state,boardTopology).play(move);
 }
@@ -133,7 +134,41 @@ function keepMatch(match:MatchRules,ids:Set<string>):MatchRules {
   return result;
 }
 
+export function allDirections(hex:boolean) {
+  return Array.from({length:hex?6:8},(_,i)=>i);
+}
+export function standardBracket(hex:boolean):Bracket {
+  return {dirs:allDirections(hex),min:1,effect:'flip'};
+}
+export function placementMatch(reversi:boolean,length=5):MatchRules {
+  return reversi?{stuck:'pass',score:{order:'more',types:[],regions:[]}}:{line:{length},stuck:'draw'};
+}
+// Fresh games are box-free. Converting an existing built-in design instead
+// keeps its visible supplies and its historical "at least N" line rule.
+export function placementTemplate(source:Project) {
+  const p=asVisual(structuredClone({...source,ui:{...source.ui,handSides:[]}}));
+  const line=p.rules.visual!.match?.line;
+  if (line?.length===5) line.exact=true;
+  return p;
+}
+export function placementRule(reversi:boolean,hex:boolean,hand=false):PieceRule {
+  return {action:'place',drop:{supply:hand?'hand':'free',...(reversi?{bracket:standardBracket(hex)}:{})},
+    move:range(allDirections(hex)),capture:range(allDirections(hex)),mode:'same',events:[]};
+}
+export function actionFor(project:Project,type:string,rule:PieceRule) {
+  if (rule.action) return rule.action;
+  const spec=project.rules.visual;
+  return spec && (spec.captureToHand || spec.recall || rule.events.some(e=>e.effect==='hand'||e.when==='death'&&e.effect==='promote') ||
+    (['white','black'] as const).some(s=>spec.infinite?.[s].includes(type)||spec.hands[s][type]>0))?'both':'move';
+}
+
 export function defaultRule(project:Project, type:string):PieceRule {
+  const engine=project.rules.engine;
+  if (engine==='gomoku'||engine==='reversi') {
+    if (type===project.pieceTypes[0].id)
+      return placementRule(engine==='reversi',project.board.pattern==='hex',(project.ui.handSides?.length??2)===2);
+    return {...baseRule(project,type),action:'fixed'};
+  }
   const rule=baseRule(project,type);
   const placement=project.rules.engine==='xiangqi' && project.board.rows===10 && project.board.cols===9 &&
     project.board.pattern!=='hex' && xiangqiPlacement(type);
@@ -195,6 +230,12 @@ export function asVisual(project:Project, oldPattern = project.board.pattern):Pr
   const old = project.rules.visual;
   const ids = new Set(project.pieceTypes.map(t=>t.id));
   const hex = project.board.pattern === 'hex';
+  function directions(dirs:number[]) {
+    if ((oldPattern==='hex')===hex) return dirs;
+    if (dirs.length===(hex?8:6)) return allDirections(hex);
+    const map = hex ? [[0],[1],[1,2],[2],[3],[4],[4,5],[5]] : [[0],[1],[3],[4],[5],[7]];
+    return [...new Set(dirs.flatMap(i=>map[i]||[]))];
+  }
   function convert(r:RangeRule):RangeRule {
     if (r.path?.type && !ids.has(r.path.type)) {
       const path = {...r.path};
@@ -208,16 +249,21 @@ export function asVisual(project:Project, oldPattern = project.board.pattern):Pr
       r = {...r,conditions};
     }
     if ((oldPattern === 'hex') === hex) return r;
-    const map = hex ? [[0],[1],[1,2],[2],[3],[4],[4,5],[5]] : [[0],[1],[3],[4],[5],[7]];
-    const convertDirs=(dirs:number[])=>[...new Set(dirs.flatMap(i=>map[i]||[]))];
-    return {...r,dirs:convertDirs(r.dirs),...(r.unlimited?{unlimited:convertDirs(r.unlimited)}:{})};
+    return {...r,dirs:directions(r.dirs),...(r.unlimited?{unlimited:directions(r.unlimited)}:{})};
   }
   const validArea=(a:Area)=>!('region' in a)||project.regions.some(r=>r.id===a.region);
   const pieces = Object.fromEntries(project.pieceTypes.map(({id}):[string,PieceRule]=>{
     if (!old || !Object.hasOwn(old.pieces,id)) return [id,defaultRule(project,id)];
     const rule = old.pieces[id];
+    const drop=rule.drop&&{...rule.drop};
+    if (drop?.area&&!validArea(drop.area)) delete drop.area;
+    if (drop?.bracket) {
+      const b=drop.bracket={...drop.bracket,dirs:directions(drop.bracket.dirs)};
+      for (const k of ['target','anchor','convert'] as const) if (b[k]&&!ids.has(b[k])) delete b[k];
+      if (b.effect==='convert'&&!b.convert) b.effect='flip';
+    }
     return [id,{
-      ...rule,move:convert(rule.move),capture:convert(rule.capture),
+      ...rule,...(drop?{drop}:{}),move:convert(rule.move),capture:convert(rule.capture),
       ...(rule.zone&&!validArea(rule.zone)?{zone:undefined}:{}),
       ...(rule.conditional?{conditional:rule.conditional.filter(c=>validArea(c.when)).map(c=>({...c,range:convert(c.range)}))}:{}),
       ...(rule.threats?{threats:rule.threats.filter(t=>ids.has(t.type)).map(t=>({...t,range:convert(t.range)}))}:{}),
@@ -235,8 +281,13 @@ export function asVisual(project:Project, oldPattern = project.board.pattern):Pr
   const hand = (side:Side) => Object.fromEntries(Object.entries(old?.hands[side] || {}).filter(([id])=>ids.has(id)));
   const visual:VisualSpec = {pieces,hands:{white:hand('white'),black:hand('black')}};
   const match=old?.match ?? (!old && project.rules.engine==='chess'?chessMatch():
-    !old && project.rules.engine==='xiangqi'?xiangqiMatch():undefined);
-  if (match) visual.match=keepMatch(match,ids);
+    !old && project.rules.engine==='xiangqi'?xiangqiMatch():
+    !old && ['gomoku','reversi'].includes(project.rules.engine)?placementMatch(project.rules.engine==='reversi',project.rules.winLength):undefined);
+  if (match) {
+    visual.match=keepMatch(match,ids);
+    if (match.score) visual.match.score={...match.score,types:match.score.types.filter(t=>ids.has(t.type)),
+      regions:match.score.regions.filter(t=>project.regions.some(r=>r.id===t.region))};
+  }
   if (old?.recall !== undefined) visual.recall = old.recall;
   if (old?.captureToHand !== undefined) visual.captureToHand = old.captureToHand;
   if (old?.infinite) visual.infinite = {
@@ -270,6 +321,6 @@ export function visualSetupIssue(project:Project) {
 
 export function startVisual(project:Project,state:GameState):GameState {
   const game = visualGame(project,state,createBoardTopology(project.board));
-  const {pieces,data,winner} = game.initial();
-  return {...state,pieces,data,winner};
+  const {pieces,data,winner,turn} = game.initial();
+  return {...state,pieces,data,winner,turn};
 }

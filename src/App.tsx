@@ -9,8 +9,8 @@ import {Assistant} from './Assistant';
 import {StudioMenu,type Brush} from './StudioMenu';
 import {BoardInspector,paintCells} from './BoardInspector';
 import {PieceInspector} from './PieceInspector';
-import {asVisual,isVisual} from './visual';
-import {editorPreview, type PreviewMode} from './editor-preview';
+import {asVisual,isVisual,placementTemplate} from './visual';
+import {dropHints, editorPreview, type PreviewMode} from './editor-preview';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine, ArrowUpRight, Check, ChevronDown, ChevronRight, Code2, Copy, Crown, Eraser, FolderOpen, Grid2X2, LoaderCircle, Maximize, Minimize, Moon, Sun, Minus, Monitor, MousePointer2, Paintbrush, Play, Plus, Redo2, RotateCcw, Save, Settings2, ShieldCheck, Sparkles, LayoutGrid, Scissors, Square, Undo2, Users, Wifi, X, ZoomIn, RefreshCw } from 'lucide-react';
 import { CustomRulePanel, neutralPiece, useCustomPlay } from './custom-play';
@@ -220,7 +220,11 @@ export default function App(){
     setLocalFree(undefined);setState(safeState(p));setPlaying(false);
     current.current.revision++;
   }
-  function chooseTemplate(template:Project){if(room){toast('请先离开房间，再切换模板。');return;}const p=template.id==='blank'?asVisual(clone(template)):clone(template);p.id=uid();update(p);setBrush({type:p.pieceTypes[0].id,side:'white'});setRegion('');setTab('pieces');setTool('select');setPanel('properties');setDialog(null);toast(`已载入「${p.name}」。`);}
+  function chooseTemplate(template:Project){if(room){toast('请先离开房间，再切换模板。');return;}
+    const stones=['reversi','gomoku'].includes(template.rules.engine);
+    const p=stones?placementTemplate(template):template.id==='blank'?asVisual(clone(template)):clone(template);
+    p.id=uid();update(p);setBrush({type:p.pieceTypes[0].id,side:p.rules.firstTurn});setPreview('legal');
+    setRegion('');setTab('pieces');setTool('select');setPanel('properties');setDialog(null);toast(`已载入「${p.name}」。`);}
   function openSavedProject(savedProject:Project){
     update(clone(savedProject));
     setBrush({type:savedProject.pieceTypes[0].id,side:'white'});
@@ -589,11 +593,13 @@ export default function App(){
   const chosen=selected&&project.pieces.find(p=>sameCell(p,selected));
   const previewPiece=!match&&tab==='pieces'&&tool==='select'&&chosen?.type===brush.type&&chosen.side===brush.side
     &&(isVisual(project)||['chess','xiangqi'].includes(project.rules.engine))?chosen:undefined;
+  const editDrop=!match&&tab==='pieces'&&tool==='select'&&project.rules.visual?.pieces[brush.type]?.action==='place';
   const {destinations,blocked}=useMemo(()=>{
     const blocked=new Map<number,string>();
-    return {destinations:previewPiece?editorPreview(project,previewPiece,blocked):[],blocked};
-  },[project,previewPiece]);
-  const previewCells=preview==='legal'?destinations:destinations.filter(c=>c.preview===preview);
+    const destinations=editDrop?dropHints(project,brush,blocked):previewPiece?editorPreview(project,previewPiece,blocked):[];
+    return {destinations,blocked};
+  },[project,previewPiece,brush,editDrop]);
+  const previewCells=editDrop||preview==='legal'?destinations:destinations.filter(c=>'preview' in c&&c.preview===preview);
   function previewRule(mode:PreviewMode){
     setPreview(mode);
     if(tool!=='select'&&chosen?.type===brush.type&&chosen.side===brush.side)setTool('select');
@@ -667,6 +673,7 @@ export default function App(){
               editor={canEdit?{held:tool==='hand'?brush:undefined,choose:chooseStock,deal,store,settings:openHandSettings}:undefined}
               board={{
                 project,pieces:visiblePieces,pending:playing&&customPlay.pending,markers:playing?customPlay.view.markers:undefined,selected,
+                dropPreview:playing?customPlay.dropPreview:editDrop?brush:undefined,
                 onPaint:playing?undefined:paint,blocked,
                 hints:playing?project.ui.showHints?project.rules.engine==='custom'?customPlay.hints(selected):hints(project,state,selected):[]:previewCells,
                 lastMove:playing?state.history.at(-1):undefined,flipped,onCell:cellClick,onDrop:drop,
@@ -735,7 +742,7 @@ export default function App(){
                 {state.history.length?<div className="move-list">{Array.from({length:Math.ceil(state.history.length/2)},(_,i)=><div key={i}><span>{i+1}.</span>{state.history.slice(i*2,i*2+2).map((m,j)=><span key={j}><i className={`side-dot ${m.side}`}/>{m.text}</span>)}</div>)}</div>:<p className="empty-history">暂无走子记录</p>}
               </>}
 
-            </div>:tab==='pieces'?<PieceInspector project={project} blocked={blocked} type={brush.type} side={brush.side} update={update} onAI={()=>openAI(brush.type)} onPlace={()=>setTool('place')} onPreview={previewRule} onHandSettings={openHandSettings}/>
+            </div>:tab==='pieces'?<PieceInspector project={project} dropCount={editDrop?destinations.length:undefined} blocked={blocked} type={brush.type} side={brush.side} update={update} onAI={()=>openAI(brush.type)} onPlace={()=>setTool('place')} onPreview={previewRule} onMatch={()=>selectTab('rules')} onHandSettings={openHandSettings}/>
               :tab==='regions'||tab==='board'?<BoardInspector project={project} mode={tab} update={update} tool={tool} setTool={setTool} region={region} setRegion={setRegion}/>
               :<Inspector editPiece={type=>{
                 chooseBrush({type,side:brush.side});

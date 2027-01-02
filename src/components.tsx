@@ -40,7 +40,7 @@ export function Inspector({tab,project,update,openCode,toast,editPiece}:{editPie
       <label className="field-label">先手阵营<select value={rules.firstTurn} onChange={e=>update({...project,rules:{...rules,firstTurn:e.target.value as Side}})}>{(['white','black'] as const).map(side=><option key={side} value={side}>{sideLabel(project,side)}先手</option>)}</select></label>
       {rules.engine==='gomoku'&&<label className="field-label">连线获胜数量<select value={rules.winLength} onChange={e=>update({...project,rules:{...rules,winLength:Number(e.target.value)}})}>{Array.from({length:22},(_,i)=><option key={i}>{i+3}</option>)}</select></label>}
       {isVisual(project)&&<MatchEditor project={project} update={update} editPiece={editPiece}/>}
-      <div className="info-note"><ShieldCheck size={16}/><p>{isVisual(project)?'选中棋子可编辑走法、升变和联动效果。棋盒设置在「区域与手牌」。':rules.engine==='chess'?'启用可视化规则后，可分别修改王车易位、吃过路兵、升变和胜负判定。':rules.engine==='xiangqi'?'启用可视化规则后，可编辑九宫、过河走法、将帅照面和长将长捉判罚。':rules.engine==='custom'?'脚本在隔离沙箱中运行。编辑棋子走法后将切换到可视化规则。':'当前使用内置规则。编辑棋子走法会切换至可视化规则，内置的特殊判定不再生效。'}</p></div>
+      <div className="info-note"><ShieldCheck size={16}/><p>{isVisual(project)?'选中棋子可编辑行动方式和落子条件。棋盒设置在「区域与手牌」。':rules.engine==='chess'?'启用可视化规则后，可分别修改王车易位、吃过路兵、升变和胜负判定。':rules.engine==='xiangqi'?'启用可视化规则后，可编辑九宫、过河走法、将帅照面和长将长捉判罚。':rules.engine==='custom'?'脚本在隔离沙箱中运行。编辑棋子走法后将切换到可视化规则。':'启用可视化规则后，可修改落子条件、夹击效果、连珠与计分方式。'}</p></div>
       {!isVisual(project)&&<button className="button full" onClick={()=>chooseEngine('visual')}><Settings2 size={16}/>启用可视化规则</button>}
       <div className="inspector-divider"/>
       <div className="section-caption">高级设置</div>

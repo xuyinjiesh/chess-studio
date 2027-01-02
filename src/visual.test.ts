@@ -71,7 +71,8 @@ describe('visual rules',()=>{
     for (const original of TEMPLATES.filter(t=>['gomoku','reversi'].includes(t.rules.engine))) {
       const p = asVisual(original), spec = p.rules.visual!;
       expect(spec.infinite).toEqual({white:['stone'],black:['stone']});
-      expect(hooks(p).moves(initialState(p))).toContainEqual({action:'deploy-'+p.rules.firstTurn+'-0',to:{row:0,col:0}});
+      const to=original.rules.engine==='reversi'?{row:2,col:3}:{row:0,col:0};
+      expect(hooks(p).moves(initialState(p))).toContainEqual({action:'deploy-'+p.rules.firstTurn+'-0',to});
       spec.infinite!.white = [];
       expect(asVisual(p).rules.visual!.infinite!.white).toEqual([]);
     }

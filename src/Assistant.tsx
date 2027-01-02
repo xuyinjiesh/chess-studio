@@ -18,11 +18,15 @@ function describe(rule:PieceRule,p:Project){
     r.offsets.length&&r.offsets.length+' 个额外落点',
     r.skip?.length&&'排除 '+r.skip.length+' 个落点',
   ].filter(Boolean).join('、')||'无';
-  return [range(rule.move),rule.doubleStep&&'首步可走两格',modes[rule.mode],!['none','same'].includes(rule.mode)&&range(rule.capture),
+  const b=rule.drop?.bracket;
+  const drop=rule.action==='place'||rule.action==='both'?[rule.drop?.supply==='free'?'直接落子':'从棋盒落子',
+    rule.drop?.area&&areaName(p,rule.drop.area),
+    b&&[arrows(b.dirs),b.optional?'可夹':'必夹',b.min+'–'+(b.max??'∞'),{flip:'翻转',remove:'移除',convert:'换种',hand:'收入手牌'}[b.effect],b.chain&&'连锁'].filter(Boolean).join(' ')]:[];
+  return [...drop,rule.immune&&'免疫夹击',...(rule.action==='place'||rule.action==='fixed'?[rule.action==='fixed'&&'固定']:[range(rule.move),rule.doubleStep&&'首步可走两格',modes[rule.mode],!['none','same'].includes(rule.mode)&&range(rule.capture),
     rule.zone&&'活动区域 '+areaName(p,rule.zone),
     ...(rule.conditional||[]).map(c=>areaName(p,c.when)+'附加'+({both:'走吃',move:'移动',capture:'吃子'})[c.use]+' '+range(c.range)),
     ...(rule.threats||[]).map(t=>'威胁'+p.pieceTypes.find(x=>x.id===t.type)?.name+' '+range(t.range)),
-    ...(rule.specials||[]).map(s=>s.name),
+    ...(rule.specials||[]).map(s=>s.name)]),
     ...rule.events.map(e=>events[e.when]+(p.regions.find(r=>r.id===e.region)?.name||'')+' → '+effects[e.effect]+[e.type,...(e.alternatives||[])].map(id=>p.pieceTypes.find(t=>t.id===id)?.name).filter(Boolean).join(' / '))].filter(Boolean).join(' · ');
 }
 
@@ -33,7 +37,7 @@ export function Assistant({project,type,pieceOnly,setPieceOnly,settings,configur
   const abort=useRef<AbortController|null>(null);
   useEffect(()=>()=>abort.current?.abort(),[]);
   const piece=type&&pieceOnly?project.pieceTypes.find(t=>t.id===type):undefined;
-  const examples=piece?['允许斜向移动两格并越过棋子','吃子后可以再次行动','被吃时回到自己的手牌区']:['设计一个 7×7 的夺旗棋，进入敌方营地获胜','为双方添加两枚可以从手牌区上场的守卫','保留当前布局，添加中央升变区'];
+  const examples=piece&&project.rules.visual?.pieces[piece.id]?.action==='place'?['只允许横竖夹击','夹住敌子后连续翻转','允许直接落在任意空格']:piece?['允许斜向移动两格并越过棋子','吃子后可以再次行动','被吃时回到自己的手牌区']:['设计一个 7×7 的夺旗棋，进入敌方营地获胜','为双方添加两枚可以从手牌区上场的守卫','保留当前布局，添加中央升变区'];
   async function send(){
     if(!settings.endpoint||!settings.model)return configure();
     const ctrl=new AbortController();abort.current=ctrl;

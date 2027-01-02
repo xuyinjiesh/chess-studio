@@ -7,7 +7,7 @@ import { boardMetrics, cellAtPoint, cellCenter, cellVertices, hexGridPath, polyg
 import { ChessArt } from './ChessArt';
 import './board-inspector.css';
 import type { RuleMarker } from './custom-play';
-import type { PreviewCell } from './editor-preview';
+import { dropImpact, type DropPreview, type PreviewCell } from './editor-preview';
 import { coord, sameCell, sideLabel, pieceSymbol, type Cell, type Piece, type PieceType, type Side, type Project } from './model';
 const CHESS_GLYPHS:Record<string,[string,string]>={k:['♔','♚'],q:['♕','♛'],r:['♖','♜'],b:['♗','♝'],n:['♘','♞'],p:['♙','♟']};
 function RiverStone(){
@@ -53,7 +53,7 @@ function BoardLines({rows,cols,pattern,hexLayout,flipped=false}:{rows:number;col
     {xiangqi?<g className="river-labels"><text x="250" y="503">楚 河</text><text x="650" y="503">漢 界</text></g>:rows===15&&cols===15&&<g className="star-points">{[[3,3],[3,11],[7,7],[11,3],[11,11]].map(([r,c])=><circle key={`${r}-${c}`} cx={c*100+50} cy={r*100+50} r="7"/>)}</g>}
   </svg>;
 }
-function PieceSprite({piece,definition,row,col,selected,exiting,entering,drag,invalid,marker,position}:{position?:CSSProperties;marker?:string;piece:Piece;definition?:PieceType;row:number;col:number;selected:boolean;exiting:boolean;entering:boolean;drag?:{x:number;y:number};invalid?:number}){
+function PieceSprite({piece,impact,definition,row,col,selected,exiting,entering,drag,invalid,marker,position}:{impact?:'hit'|'anchor';position?:CSSProperties;marker?:string;piece:Piece;definition?:PieceType;row:number;col:number;selected:boolean;exiting:boolean;entering:boolean;drag?:{x:number;y:number};invalid?:number}){
   const body=useRef<HTMLDivElement>(null),previous=useRef({side:piece.side,type:piece.type}),arriving=useRef(entering);
   useEffect(()=>{
     const old=previous.current;previous.current={side:piece.side,type:piece.type};
@@ -65,7 +65,7 @@ function PieceSprite({piece,definition,row,col,selected,exiting,entering,drag,in
     if(!invalid||body.current?.closest('[data-gallery-ink]')||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     body.current?.animate([0,-6,6,-4,4,0].map(x=>({transform:`translateX(${x}px)`})),{duration:320});
   },[invalid]);
-  return <div className={`piece-sprite ${selected?'is-selected':''} ${exiting?'is-exiting':''} ${drag?'is-dragging':''}`} data-piece-id={piece.id} style={{...position,transform:drag?`translate(${drag.x}px,${drag.y}px)`:position?.transform??`translate(${col*100}%,${row*100}%)`}} aria-hidden="true"><div className={`piece-body ${arriving.current?'is-arriving':''}`} ref={body}><PieceIcon costume={definition?.costume} type={piece.type} side={definition?.neutral?'neutral':piece.side} shape={definition?.shape} symbol={definition&&pieceSymbol(definition,piece.side)}/>{marker&&<span className="piece-status-marker">{marker}</span>}</div></div>;
+  return <div className={`piece-sprite ${selected?'is-selected':''} ${exiting?'is-exiting':''} ${drag?'is-dragging':''}`} data-impact={impact} data-piece-id={piece.id} style={{...position,transform:drag?`translate(${drag.x}px,${drag.y}px)`:position?.transform??`translate(${col*100}%,${row*100}%)`}} aria-hidden="true"><div className={`piece-body ${arriving.current?'is-arriving':''}`} ref={body}><PieceIcon costume={definition?.costume} type={piece.type} side={definition?.neutral?'neutral':piece.side} shape={definition?.shape} symbol={definition&&pieceSymbol(definition,piece.side)}/>{marker&&<span className="piece-status-marker">{marker}</span>}</div></div>;
 }
 
 // A piece dragged in from a box uses the same hit testing as a board move.
@@ -79,14 +79,23 @@ export function boardPoint(el:HTMLElement,board:Project['board'],flipped:boolean
   return {x:x-el.clientWidth/metrics.width*50,y:y-el.clientHeight/metrics.height*50,target};
 }
 
-export type BoardProps={onStore?:(piece:Piece,side:Side)=>void;handTarget?:Cell;project:Project;pieces:Piece[];selected?:Cell;hints?:(Cell | PreviewCell)[];blocked?:ReadonlyMap<number,string>;markers?:RuleMarker[];pending?:boolean;lastMove?:{from?:Cell;to:Cell};flipped?:boolean;mini?:boolean;onCell?:(c:Cell)=>void;onPaint?:(cells:Cell[])=>void;onDrop?:(from:Cell,to:Cell)=>void;onPick?:(cell:Cell)=>void;canDrag?:(piece:Piece)=>boolean;invalid?:{cell:Cell;sequence:number};tool?:string};
-export function Board({project,pieces,onStore,handTarget,selected,hints=[],blocked,markers=[],pending=false,lastMove,flipped=false,mini=false,onCell,onPaint,onDrop,onPick,canDrag,invalid,tool='select'}:BoardProps){
+export type BoardProps={dropPreview?:DropPreview;onStore?:(piece:Piece,side:Side)=>void;handTarget?:Cell;project:Project;pieces:Piece[];selected?:Cell;hints?:(Cell | PreviewCell)[];blocked?:ReadonlyMap<number,string>;markers?:RuleMarker[];pending?:boolean;lastMove?:{from?:Cell;to:Cell};flipped?:boolean;mini?:boolean;onCell?:(c:Cell)=>void;onPaint?:(cells:Cell[])=>void;onDrop?:(from:Cell,to:Cell)=>void;onPick?:(cell:Cell)=>void;canDrag?:(piece:Piece)=>boolean;invalid?:{cell:Cell;sequence:number};tool?:string};
+export function Board({project,pieces,dropPreview,onStore,handTarget,selected,hints=[],blocked,markers=[],pending=false,lastMove,flipped=false,mini=false,onCell,onPaint,onDrop,onPick,canDrag,invalid,tool='select'}:BoardProps){
   const {rows,cols,pattern,light,dark,coordinates}=project.board;
   const hex=pattern==='hex',metrics=boardMetrics(project.board);
   const holes=project.board.holes||[],maskId=useId().replace(/:/g,'');
   const keyOf=(c:Cell)=>c.row*cols+c.col;
   const missing=new Set(holes.map(keyOf));
   const hintAt=new Map(hints.map(h=>[keyOf(h),h]));
+  const [hover,setHover]=useState<{cell:Cell;pieces:Piece[]}>();
+  const drop=dropPreview&&project.rules.visual?.pieces[dropPreview.type]?.drop;
+  const ghost=dropPreview&&project.pieceTypes.find(t=>t.id===dropPreview.type);
+  const focus=dropPreview && hover?.pieces===pieces && hintAt.has(keyOf(hover.cell)) ? hover.cell:undefined;
+  const impact=focus && dropPreview && drop?.bracket ? dropImpact(project,pieces,dropPreview,focus):undefined;
+  const marked=new Set(impact?.hits?.map(p=>p.id));
+  const anchors=new Set(impact?.ends?.map(p=>p.id));
+  const affected=impact?.hits?.length||0;
+  const showDots=!dropPreview||drop?.area||drop?.bracket&&!drop.bracket.optional;
   const clip=useMemo(()=>{
     const b=project.board;
     if(!b.holes?.length&&!(b.pattern==='hex'&&b.drawing?.background))return '';
@@ -198,7 +207,7 @@ export function Board({project,pieces,onStore,handTarget,selected,hints=[],block
   }
   return <div className={`board-frame ${hex?'hex-frame':''} ${mini?'mini':''} ${coordinates&&!mini?'with-coordinates':''}`} style={{'--light':light,'--dark':dark,'--board-text':appearance.text,'--piece-white':project.ui.sideColors?.white,'--piece-black':project.ui.sideColors?.black} as CSSProperties} aria-hidden={mini||undefined}>
     {coordinates&&!mini&&<div className="rank-labels">{rowList.map(r=><span key={r} style={hex?{top:`${cellCenter(project.board,{row:r,col:0},flipped).y/metrics.height*100}%`}:undefined}>{rows-r}</span>)}</div>}
-    <div className={`board-surface ${holes.length?'cut-board':''}`} data-board-theme={appearance.id} data-dark-board={appearance.id==='midnight'||appearance.id==='nebula'||(appearance.id==='custom'&&appearance.text==='#b9c4d2')} style={{'--frame-a':appearance.frameA,'--frame-b':appearance.frameB,'--board-line':appearance.line,'--board-text':appearance.text} as CSSProperties}><div ref={board} className={`board pattern-${pattern} tool-${tool} ${drag?'is-dragging':''}`} role={mini?undefined:'grid'} aria-busy={pending||undefined} inert={pending} aria-label={mini?undefined:`${project.name}棋盘`} style={{'--rows':rows,'--cols':cols,'--light':light,'--dark':dark,'--board-clip':clip?`url(#${maskId})`:undefined,aspectRatio:`${metrics.width} / ${metrics.height}`} as CSSProperties} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e)} onPointerCancel={e=>pointerEnd(e,true)} onLostPointerCapture={()=>{paint.current=undefined;setStroke(undefined);gesture.current=undefined;setDrag(undefined);}}>
+    <div className={`board-surface ${holes.length?'cut-board':''}`} data-board-theme={appearance.id} data-dark-board={appearance.id==='midnight'||appearance.id==='nebula'||(appearance.id==='custom'&&appearance.text==='#b9c4d2')} style={{'--frame-a':appearance.frameA,'--frame-b':appearance.frameB,'--board-line':appearance.line,'--board-text':appearance.text} as CSSProperties}><div ref={board} className={`board pattern-${pattern} tool-${tool} ${drag?'is-dragging':''}`} role={mini?undefined:'grid'} aria-busy={pending||undefined} inert={pending} aria-label={mini?undefined:`${project.name}棋盘`} style={{'--rows':rows,'--cols':cols,'--light':light,'--dark':dark,'--board-clip':clip?`url(#${maskId})`:undefined,aspectRatio:`${metrics.width} / ${metrics.height}`} as CSSProperties} onPointerLeave={()=>setHover(undefined)} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e)} onPointerCancel={e=>pointerEnd(e,true)} onLostPointerCapture={()=>{paint.current=undefined;setStroke(undefined);gesture.current=undefined;setDrag(undefined);}}>
       {!!clip&&<>
         <svg width="0" height="0" className="board-clip" aria-hidden="true">
           <defs><clipPath id={maskId} clipPathUnits="objectBoundingBox">
@@ -215,19 +224,25 @@ export function Board({project,pieces,onStore,handTarget,selected,hints=[],block
         const hole=missing.has(keyOf(cell)),painted=stroke?.has(keyOf(cell));
         const hint=hintAt.get(keyOf(cell));
         const preview=hint&&'preview' in hint?hint.preview:undefined;
-        const hintLabel=preview==='capture'?'可吃子':preview==='move'?'可移动':blocked?.get(keyOf(cell));
+        const hintLabel=dropPreview&&hint?'可落子':preview==='capture'?'可吃子':preview==='move'?'可移动':blocked?.get(keyOf(cell));
         const outside=regions.some(r=>r.tag==='board-void'),legacyRegions=pattern==='checker'?regions.filter(r=>r.tag!=='board-void'):[];
         const cellStyle={...cellPosition(cell),...(outside?{'--void-color':regions.find(r=>r.tag==='board-void')!.color}:{})} as CSSProperties;
         if(mini)return <div key={`${row}-${col}`} style={cellStyle} className={`cell ${hole?'board-hole':''} ${(row+col)%2?'dark':'light'} ${outside?'board-void':''}`}>{legacyRegions.map(r=><span key={r.id} className="region-mark" style={{background:r.color+'55',borderColor:r.color}}/>)}{piece&&<span className={hex?'hex-mini-piece':'mini-piece'}><PieceIcon costume={definition?.costume} type={piece.type} side={definition?.neutral?'neutral':piece.side} shape={definition?.shape} symbol={definition&&pieceSymbol(definition,piece.side)}/></span>}</div>;
         return <button type="button" key={`${row}-${col}`} data-row={row} data-col={col} style={cellStyle} aria-disabled={hole&&tool!=='mask'||undefined} disabled={outside&&tool==='play'} className={`cell ${hole?'board-hole':''} ${painted?'is-painted':''} ${(row+col)%2?'dark':'light'} ${outside?'board-void':''} ${selected&&sameCell(selected,cell)?'selected':''} ${lastMove&&(sameCell(lastMove.to,cell)||(lastMove.from&&sameCell(lastMove.from,cell)))?'last-move':''} ${(drag?.target&&sameCell(drag.target,cell)||handTarget&&sameCell(handTarget,cell))?'drag-target':''} ${invalid&&sameCell(invalid.cell,cell)?'invalid-target':''}`}
           aria-label={`${coord(cell,rows)}${hole||outside?' 棋盘外':piece?` ${definition?.neutral?'中立':sideLabel(project,piece.side)}${definition?.shape==='xiangqi'?pieceSymbol(definition,piece.side):definition?.name||piece.type}`:' 空格'}${markers.find(m=>sameCell(m.cell,cell))?' '+markers.find(m=>sameCell(m.cell,cell))!.label:''}`} aria-description={hintLabel||undefined} title={[hintLabel,...regions.map(r=>r.name)].filter(Boolean).join(' · ')||undefined} role={mini?undefined:'gridcell'} tabIndex={hole&&tool!=='mask'?-1:0}
+          onPointerEnter={dropPreview?e=>{if(e.pointerType!=='touch')setHover(hint?{cell,pieces}:undefined);}:undefined}
+          onFocus={dropPreview?e=>{if(e.currentTarget.matches(':focus-visible'))setHover(hint?{cell,pieces}:undefined);}:undefined}
+          onBlur={dropPreview?()=>setHover(undefined):undefined}
           onClick={e=>{if(hole&&tool!=='mask'||e.detail>0&&performance.now()-lastDrag.current<250)return;onCell?.(cell);}}>
           {legacyRegions.map(r=><span key={r.id} className="region-mark" style={{background:r.color+'55',borderColor:r.color}} title={r.name}/>)}
           {!hole&&!hint&&hintLabel&&<span aria-hidden="true" className={'vr-cross'+(piece?' occupied':'')}>×</span>}
-          {!hole&&hint&&<span className={`move-hint ${(preview?preview==='capture':piece)?'capture':''}`} data-preview={preview}/>}
+          {focus&&ghost&&sameCell(cell,focus)?<span className="pl-ghost" aria-hidden="true">
+            <PieceIcon type={ghost.id} shape={ghost.shape} costume={ghost.costume} symbol={pieceSymbol(ghost,dropPreview!.side)} side={dropPreview!.side}/>
+            {affected>0&&<b>{affected}</b>}
+          </span>:!hole&&hint&&showDots&&<span className={`move-hint ${(preview?preview==='capture':piece)?'capture':''}`} data-preview={preview}/>}
         </button>;
       }))}
-      {!mini&&<div className="piece-layer">{[...pieces,...exits.filter(p=>!pieces.some(n=>n.id===p.id))].map(piece=><PieceSprite key={piece.id} piece={piece} position={piecePosition(piece)} marker={pieces.some(p=>p.id===piece.id)?markers.find(m=>sameCell(m.cell,piece))?.label:undefined} definition={project.pieceTypes.find(t=>t.id===piece.type)} row={flipped?rows-1-piece.row:piece.row} col={flipped?cols-1-piece.col:piece.col} selected={!!selected&&sameCell(selected,piece)} exiting={!pieces.some(p=>p.id===piece.id)} entering={ready.current} drag={drag?.id===piece.id?drag:undefined} invalid={invalid&&sameCell(invalid.cell,piece)?invalid.sequence:undefined}/>)}</div>}
+      {!mini&&<div className="piece-layer">{[...pieces,...exits.filter(p=>!pieces.some(n=>n.id===p.id))].map(piece=><PieceSprite key={piece.id} impact={marked.has(piece.id)?'hit':anchors.has(piece.id)?'anchor':undefined} piece={piece} position={piecePosition(piece)} marker={pieces.some(p=>p.id===piece.id)?markers.find(m=>sameCell(m.cell,piece))?.label:undefined} definition={project.pieceTypes.find(t=>t.id===piece.type)} row={flipped?rows-1-piece.row:piece.row} col={flipped?cols-1-piece.col:piece.col} selected={!!selected&&sameCell(selected,piece)} exiting={!pieces.some(p=>p.id===piece.id)} entering={ready.current} drag={drag?.id===piece.id?drag:undefined} invalid={invalid&&sameCell(invalid.cell,piece)?invalid.sequence:undefined}/>)}</div>}
     </div></div>
     {coordinates&&!mini&&<div className="file-labels">{colList.map(c=><span key={c} style={hex?{left:`${cellCenter(project.board,{row:flipped?0:rows-1,col:c},flipped).x/metrics.width*100}%`}:undefined}>{String.fromCharCode(97+c)}</span>)}</div>}
   </div>;

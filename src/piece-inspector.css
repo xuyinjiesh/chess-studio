@@ -1,3 +1,18 @@
+.piece-inspector .pl-action {margin:10px 0 13px;font-weight:600}
+.piece-inspector .pl-panel {display:grid;gap:10px}
+.piece-inspector .pl-panel .pi-line {margin:0}
+.piece-inspector .pl-immune {margin-bottom:12px}
+.pl-directions {display:flex;align-items:center;gap:22px;justify-content:center;padding:6px 0}
+.pl-compass {position:relative;width:124px;height:124px}
+.piece-inspector .pl-compass button:not(.button),.pl-compass>span {
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;
+  display:grid;place-items:center;font-size:19px;padding:0;color:var(--s-muted)
+}
+.pl-compass>span>* {width:90%;height:90%}
+.pl-presets {display:grid;gap:6px;width:32%}
+.piece-inspector .pl-bounds {flex-wrap:wrap}
+.piece-inspector .pl-bounds input[type=number] {width:54px}
+.piece-inspector .pl-panel .vr-placement[open] {display:grid;gap:8px}
 .piece-inspector {
   --pi-faint: color-mix(in srgb, var(--s-accent) 16%, var(--s-panel));
   --pi-focus: color-mix(in srgb, var(--s-accent) 55%, var(--s-line));

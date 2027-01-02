@@ -29,7 +29,7 @@ export function validateCustomView(input: unknown, project: Project): CustomView
     if (!a || typeof a.label !== 'string' || !a.label.trim() || a.label.length > 60) throw new Error('规则操作需要简短的文本名称。');
     return { label: a.label, move: move(a.move), ...(a.description !== undefined ? {description:description(a.description)} : {}) };
   });
-  if (raw.choices !== undefined && (!Array.isArray(raw.choices) || raw.choices.length > 16)) throw new Error('规则选项数量超出限制。');
+  if (raw.choices !== undefined && (!Array.isArray(raw.choices) || raw.choices.length > (isVisual(project)?64:16))) throw new Error('规则选项数量超出限制。');
   const choiceIds = new Set<string>();
   const choices = (raw.choices as RuleChoice[] | undefined)?.map(c => {
     if (!c || typeof c.action !== 'string' || !/^[a-z0-9-]{1,64}$/.test(c.action) || choiceIds.has(c.action) || typeof c.label !== 'string' || !c.label.trim() || c.label.length > 60 || !['move','place'].includes(c.interaction)) throw new Error('规则选项无效。');
@@ -58,7 +58,7 @@ export function customMoveControls(view: CustomView, selectedAction?: string) {
   const moves = view.moves.filter(m => !m.action || m.action === selectedAction);
   return {
     interaction, moves,
-    prepareMove: (move: Move): Move => !move.action && selectedAction && (choice || move.from) ? {...move,action:selectedAction} : move,
+    prepareMove: (move: Move): Move => !move.action && selectedAction && (choice || move.from || interaction==='place' && moves.some(m=>m.action===selectedAction)) ? {...move,action:selectedAction} : move,
     hints: (selected?: Cell) => moves.filter(m => interaction === 'place' ? !m.from : selected && m.from && sameCell(m.from,selected)).map(m => m.to),
   };
 }
@@ -101,26 +101,36 @@ export function useCustomPlay(project: Project, state: GameState, enabled: boole
   // Hand deployments are optional in visual games. Choosing the first hand
   // item automatically would prevent selecting any piece on the board.
   const optionalHand = isVisual(project);
-  const selectedAction = selection?.project === project && selection.state === previous?.state && selectable.some(c => c.action === selection.action) ? selection.action : optionalHand ? undefined : selectable[0]?.action;
+  const automatic=optionalHand && view.interaction==='place'
+    ? view.moves.find(m=>m.action?.startsWith('deploy-'))?.action : undefined;
+  const selectedAction = selection?.project === project && selection.state === previous?.state && selectable.some(c => c.action === selection.action) ? selection.action : optionalHand ? automatic : selectable[0]?.action;
+  const dropType=optionalHand && selectedAction && project.pieceTypes.find((t,i)=>
+    selectedAction==='deploy-'+state.turn+'-'+i && ['place','both'].includes(project.rules.visual!.pieces[t.id].action||''));
   const controls = customMoveControls(current?.view || empty,selectedAction);
   function click(cell: Cell, selected: Cell | undefined, select: (cell: Cell | undefined) => void, submit: (move: Move) => void) {
     if (!ready) return;
     const piece = state.pieces.find(p => sameCell(p, cell));
     if (controls.interaction === 'place') {
+      if (optionalHand && piece && ['place','fixed'].includes(project.rules.visual!.pieces[piece.type].action||'')) return;
       if ((optionalHand || hasReserveBoxes(view.zones)) && piece?.side === state.turn) { setSelection(undefined); select(cell); }
       else submit({ to: cell });
       return;
     }
     if (piece && !neutralPiece(project, piece) && piece.side === state.turn) {
+      if (optionalHand && ['place','fixed'].includes(project.rules.visual!.pieces[piece.type].action||'') &&
+          !controls.moves.some(m=>m.from && selected && sameCell(m.from,selected)&&sameCell(m.to,cell))) return;
       if (selected && (view.interaction === 'swap' && !sameCell(selected,cell) || controls.moves.some(m => m.from && sameCell(m.from, selected) && sameCell(m.to, cell)))) submit({ from: selected, to: cell });
       else select(selected && sameCell(selected, cell) ? undefined : cell);
     } else if (selected) submit({ from: selected, to: cell });
     else if (!piece || !neutralPiece(project, piece)) submit({ to: cell });
   }
   return {
+    dropPreview:dropType?{side:state.turn,type:dropType.id}:undefined,
     view, viewTurn, pending, ready, error: current?.error || '', click, prepareMove: controls.prepareMove, selectedAction,
     selectAction: (action: string) => { if (ready) setSelection(optionalHand && selectedAction === action ? undefined : {project,state,action}); },
-    canDrag: (piece: Piece) => ready && controls.interaction !== 'place' && !neutralPiece(project, piece),
+    canDrag: (piece: Piece) => ready && controls.interaction !== 'place' && !neutralPiece(project, piece) &&
+      (!optionalHand || !['fixed','place'].includes(project.rules.visual!.pieces[piece.type].action||'') ||
+        controls.moves.some(m=>m.action==='recall' && sameCell(m.to,piece))),
     hints: controls.hints,
   };
 }

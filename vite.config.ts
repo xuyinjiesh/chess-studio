@@ -12,6 +12,8 @@ export default defineConfig({
         manualChunks: {
           react: ['react', 'react-dom', 'react-dom/client'],
           network: ['peerjs'],
+          // Cache the preview engine and its portable worker source together.
+          'visual-rules': ['./src/visual-runtime.js', './src/visual-runtime.js?raw', './src/visual-lines.js?raw'],
         },
       },
     },
