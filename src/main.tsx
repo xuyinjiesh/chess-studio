@@ -12,5 +12,6 @@ import './game-zones.css';
 import './workspace.css';
 import './studio.css';
 import './piece-box.css';
+import './project-library.css';
 if (import.meta.env.PROD) startPwa();
 createRoot(document.getElementById('root')!).render(<App/>);

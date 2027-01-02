@@ -12,8 +12,9 @@ import {PieceInspector} from './PieceInspector';
 import {asVisual,isVisual} from './visual';
 import {editorPreview, type PreviewMode} from './editor-preview';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, ArrowUpRight, Check, ChevronDown, ChevronRight, Code2, Copy, Crown, Eraser, FileJson, FolderOpen, Grid2X2, LoaderCircle, Maximize, Minimize, Moon, Sun, Minus, Monitor, MousePointer2, Paintbrush, Play, Plus, Redo2, RotateCcw, Save, Settings2, ShieldCheck, Sparkles, LayoutGrid, Scissors, Square, Undo2, Users, Wifi, X, ZoomIn, RefreshCw } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, ArrowUpRight, Check, ChevronDown, ChevronRight, Code2, Copy, Crown, Eraser, FolderOpen, Grid2X2, LoaderCircle, Maximize, Minimize, Moon, Sun, Minus, Monitor, MousePointer2, Paintbrush, Play, Plus, Redo2, RotateCcw, Save, Settings2, ShieldCheck, Sparkles, LayoutGrid, Scissors, Square, Undo2, Users, Wifi, X, ZoomIn, RefreshCw } from 'lucide-react';
 import { CustomRulePanel, neutralPiece, useCustomPlay } from './custom-play';
+import { ProjectLibrary } from './ProjectLibrary';
 import { Board, PieceIcon } from './Board';
 import { listenForBoardAudio, playBoardSound, playMoveSound } from './board-audio';
 import { SoundToggle } from './SoundToggle';
@@ -53,7 +54,7 @@ function loadProject(){
 function entryPiece(project:Project){
   return project.pieces.find(p=>p.type==='n'&&p.side==='white')??project.pieces[0];
 }
-function loadLibrary():Project[]{try{return JSON.parse(localStorage.getItem(LIBRARY)||'[]').map(validateProject);}catch{return [];}}
+function loadLibrary():Project[]{return JSON.parse(localStorage.getItem(LIBRARY)||'[]').map(validateProject);}
 function safeState(p:Project):GameState{try{return initialState(p);}catch{return {pieces:clone(p.pieces),turn:p.rules.firstTurn,winner:null,history:[],data:{}};}}
 type Dialog='settings'|'room'|'code'|'help'|'templates'|'library'|'bot'|'publish'|null;
 export default function App(){
@@ -64,7 +65,7 @@ export default function App(){
   const [galleryRoomProject,setGalleryRoomProject]=useState<Project>();
   const [online,setOnline]=useState<{project:Project;state:GameState;returnHash:string;free?:FreePosition;startedFree?:boolean}>();
   const project=online?.project??draft;
-  const [library,setLibrary]=useState<Project[]>(loadLibrary);
+  const [library,setLibrary]=useState<Project[]>([]);
   const [localState,setState]=useState<GameState>(()=>safeState(draft));
   const state=online?.state??localState;
   const [localPlay,setPlaying]=useState(false),[tab,setTab]=useState<Tab>('pieces');
@@ -147,7 +148,7 @@ export default function App(){
     if(room||joining){toast('请先离开联机房间，再复制作品。');return;}
     try{
       const draft=validateProject(project),copy={...validateProject(source),id:uid(),name:source.name.slice(0,55)+' · 副本'};
-      const next=[copy,draft,...library.filter(p=>p.id!==draft.id)];
+      const next=[copy,draft,...loadLibrary().filter(p=>p.id!==draft.id)];
       localStorage.setItem(LIBRARY,JSON.stringify(next));setLibrary(next);update(copy);
       const kind=type??(isVisual(copy)?entryPiece(copy)?.type:undefined);
       const piece=copy.pieces.find(p=>p.type===kind&&p.side==='white')??copy.pieces.find(p=>p.type===kind);
@@ -229,8 +230,23 @@ export default function App(){
     setDialog(null);
     toast(`已打开「${savedProject.name}」。`);
   }
-  function save(){if(online||joining){toast('联机对局不会写入我的作品。');return;}try{const p=validateProject(project);const list=[p,...library.filter(x=>x.id!==p.id)];localStorage.setItem(STORAGE,JSON.stringify(p));localStorage.setItem(LIBRARY,JSON.stringify(list));setLibrary(list);setSaved(true);toast('项目已保存到「我的作品」。');}catch(error){toast(`保存失败：${(error as Error).message}`);}}
-  function exportProject(){try{const p=validateProject(project);const blob=new Blob([JSON.stringify(p,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${p.name.replace(/[<>:"/\\|?*]/g,'-')}.qijing.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('完整项目已导出，包含棋盘、棋子、区域、规则与界面设置。');}catch(error){toast((error as Error).message);}}
+  function save(){if(online||joining){toast('联机对局不会写入我的作品。');return;}try{const p=validateProject(project);const list=[p,...loadLibrary().filter(x=>x.id!==p.id)];localStorage.setItem(STORAGE,JSON.stringify(p));localStorage.setItem(LIBRARY,JSON.stringify(list));setLibrary(list);setSaved(true);toast('项目已保存到「我的作品」。');}catch(error){toast(`保存失败：${(error as Error).message}`);}}
+  function showLibrary(){
+    try{setLibrary(loadLibrary());setNotification('');setDialog('library');}
+    catch{toast('读取作品库失败，请检查浏览器存储。');}
+  }
+  function changeLibrary(next:Project[]){
+    try{
+      const latest=loadLibrary();
+      if(JSON.stringify(latest)!==JSON.stringify(library)){
+        setLibrary(latest);toast('作品库已有变化，请重新确认。');return false;
+      }
+      localStorage.setItem(LIBRARY,JSON.stringify(next));
+      setLibrary(next);
+      return true;
+    }catch{toast('作品库更新失败，请检查浏览器存储空间。');return false;}
+  }
+  function exportProject(source:Project=project){try{const p=validateProject(source);const blob=new Blob([JSON.stringify(p,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${p.name.replace(/[<>:"/\\|?*]/g,'-')}.qijing.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('完整项目已导出，包含棋盘、棋子、区域、规则与界面设置。');}catch(error){toast((error as Error).message);}}
   async function importFile(file?:File){if(!file)return;if(room){toast('请先离开房间，再导入项目。');return;}try{if(file.size>500000)throw new Error('项目文件不能超过 500 KB。');const p=validateProject(JSON.parse(await file.text()));update(p);setBrush({type:p.pieceTypes[0].id,side:'white'});setRegion('');setTool('select');setPanel('properties');setTab('pieces');toast(`已导入「${p.name}」。${p.rules.engine==='custom'?'自定义代码将在试玩时运行。':''}`);}catch(error){toast(`导入失败：${(error as Error).message}`);}finally{if(fileRef.current)fileRef.current.value='';}}
   function syncFree(next:FreePosition|undefined,base=current.current.state){
     const before=current.current;
@@ -611,7 +627,7 @@ export default function App(){
             <button ref={projectMenuButton} className="project-picker project-breadcrumb" aria-label="项目" title="项目菜单 · 模板、保存、导入与导出" aria-expanded={projectMenuOpen} onClick={()=>setProjectMenuOpen(open=>!open)}><strong>{project.name||"未命名项目"}</strong><ChevronDown size={13}/></button>
             {projectMenuOpen&&<div className="project-menu-items" role="group" aria-label="项目操作">
               <button onClick={()=>runProjectAction(()=>setDialog('templates'))} disabled={!!room||joining}><Grid2X2 size={16}/>模板库</button>
-              <button onClick={()=>runProjectAction(()=>setDialog('library'))} disabled={!!room||joining}><FolderOpen size={16}/>我的作品</button>
+              <button onClick={()=>runProjectAction(showLibrary)} disabled={!!room||joining}><FolderOpen size={16}/>我的作品</button>
               <button onClick={()=>runProjectAction(save)} title="Ctrl+S"><Save size={16}/>保存作品</button>
               <button onClick={()=>runProjectAction(()=>fileRef.current?.click())} title="Ctrl+O" disabled={!!room||joining}><ArrowUpFromLine size={16}/>导入 JSON</button>
               <button onClick={()=>runProjectAction(exportProject)} title="Ctrl+Shift+S"><ArrowDownToLine size={16}/>导出 JSON</button>
@@ -738,11 +754,8 @@ export default function App(){
     {dialog==='templates'&&<Modal title="模板库" subtitle="切换前可将当前项目保存到「我的作品」。" onClose={closeDialog} wide>
       <div className="template-gallery">{[...CLASSIC_TEMPLATES,TEMPLATES[4]].map(t=><button key={t.id} onClick={()=>chooseTemplate(t)}><div><Board mini project={t} pieces={t.pieces}/></div><h3>{t.name}<ArrowUpRight size={16}/></h3><p>{t.description}</p><span>{TEMPLATE_TAGS[t.id]}</span></button>)}</div>
     </Modal>}
-    {dialog==='library'&&<Modal title="我的作品" onClose={closeDialog}>
-      <div className="modal-body">
-        {library.length?<div className="saved-projects">{library.map(p=><button key={p.id} className="button saved-project" onClick={()=>openSavedProject(p)}><FileJson size={16}/><span>{p.name}</span><ChevronRight size={14}/></button>)}</div>:<p className="muted">暂无已保存的作品。可在「项目」菜单中保存当前作品。</p>}
-      </div>
-    </Modal>}
+    {dialog==='library'&&<ProjectLibrary projects={library} current={draft.id} onClose={closeDialog}
+      onOpen={openSavedProject} onExport={exportProject} onChange={changeLibrary}/>}
     {dialog==='help'&&<Modal title="棋局工坊使用指南" subtitle="一个让你自由定义棋类游戏的创作空间。" onClose={closeDialog}><div className="modal-body help-body">{[['01','从经典出发','选择国际象棋、中国象棋、五子棋、黑白棋或井字棋模板，也可新建空白项目。'],['02','点选棋子，编辑规则','点击棋子修改同类走法、吃子和触发器，拖动可调整位置。右键棋格可放置或复制。可视化棋盘与棋盒之间可双向拖放，点击棋盒中的棋子再点空格也能摆放。在「区域与手牌」中按阵营增删棋盒，设置初始数量、无限取用、吃子转为己方手牌和主动收回。'],['03','和 AI 一起创作','在 AI 助手中配置兼容接口，描述设计要求。生成内容会先展示预览，点击应用后才修改项目。'],['04','与朋友一起下棋','创建房间并分享房间码。默认房主浏览器托管，或连接自行部署的 WebSocket 服务器。'],['05','让作品自由流动','项目自动保存在当前浏览器。保存作品可加入本地作品库，导出 JSON 可跨设备分享完整设计。']].map(([n,title,text])=><div className="help-step" key={n}><span>{n}</span><div><h4>{title}</h4><p>{text}</p></div></div>)}<h4 className="shortcut-heading">快捷键</h4><p className="shortcut-note">输入文字或编辑代码时，棋盘快捷键会暂停。Mac 使用 ⌘；编辑工具仅在编辑模式下生效。系统启用减少动态效果时，棋子动画自动关闭。</p><div className="shortcuts">{SHORTCUTS.map(([label,key])=><span key={label}>{label}<kbd>{key}</kbd></span>)}</div></div></Modal>}
     {promotion&&<Modal title="选择升变棋子" subtitle="你的兵已抵达底线。" onClose={()=>setPromotion(null)}><div className="promotion-options">{(['q','r','b','n'] as const).map((p,i)=><button key={p} onClick={()=>{setPromotion(null);void submitMove({...promotion,promotion:p});}}><PieceIcon type={p} side={state.turn}/><span>{['后','车','象','马'][i]}</span></button>)}</div></Modal>}
   </div>;
