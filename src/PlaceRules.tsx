@@ -80,6 +80,14 @@ export function PlaceRules({project,rule,icon,save,boxes,match}:Props) {
       </details>
     </>}
     <details className="vr-fold vr-placement">
+      <summary>打入限制<small>{[drop.excludeRanks&&'禁落 '+drop.excludeRanks+' 行',drop.uniqueFile&&'同列',drop.noMate&&'禁将死'].filter(Boolean).join(' · ')||'不限'}</small><ChevronRight size={14}/></summary>
+      <div className="vr-options">
+        <label>对方底线起 <Count label="禁落行数" value={drop.excludeRanks||0} min={0} max={project.board.rows-1} onChange={n=>change({excludeRanks:n||undefined})}/> 行禁止落子</label>
+        <label><input type="checkbox" checked={!!drop.uniqueFile} onChange={e=>change({uniqueFile:e.target.checked})}/>同列不能有己方同种棋子（二步）</label>
+        <label><input type="checkbox" checked={!!drop.noMate} onChange={e=>change({noMate:e.target.checked})}/>禁止落子直接将死（打步诘）</label>
+      </div>
+    </details>
+    <details className="vr-fold vr-placement">
       <summary>落子区域<small>{drop.area?'已限制':'不限'}</small><ChevronRight size={14}/></summary>
       <AreaSelect label="落点限制" project={project} optional value={drop.area} change={area=>change({area})}/>
     </details>

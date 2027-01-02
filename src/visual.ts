@@ -263,7 +263,7 @@ export function asVisual(project:Project, oldPattern = project.board.pattern):Pr
       if (b.effect==='convert'&&!b.convert) b.effect='flip';
     }
     return [id,{
-      ...rule,...(drop?{drop}:{}),move:convert(rule.move),capture:convert(rule.capture),
+      ...rule,...(rule.capturedAs&&!ids.has(rule.capturedAs)?{capturedAs:undefined}:{}),...(drop?{drop}:{}),move:convert(rule.move),capture:convert(rule.capture),
       ...(rule.zone&&!validArea(rule.zone)?{zone:undefined}:{}),
       ...(rule.conditional?{conditional:rule.conditional.filter(c=>validArea(c.when)).map(c=>({...c,range:convert(c.range)}))}:{}),
       ...(rule.threats?{threats:rule.threats.filter(t=>ids.has(t.type)).map(t=>({...t,range:convert(t.range)}))}:{}),

@@ -191,6 +191,13 @@
   padding:5px; border:1px solid var(--s-line); border-radius:7px; background:var(--s-panel); color:inherit;
   font-size:13px; opacity:1; overflow-wrap:anywhere;
 }
+.piece-inspector :is(.pl-panel,.pi-event) .vr-options {display:grid;gap:8px;margin:10px 0}
+.piece-inspector :is(.pl-panel,.pi-event) .vr-options label {display:flex;align-items:center;gap:6px;white-space:normal}
+.piece-inspector :is(.pl-panel,.pi-event) .vr-options input[type=number] {width:54px;flex:none;padding:4px}
+.piece-inspector :is(.pl-panel,.pi-event) .vr-options input[type=checkbox] {width:15px;height:15px;flex:none;accent-color:var(--s-accent)}
+.promotion-grid button>.custom-face {max-width:26px;max-height:26px}
+.promotion-grid.choose-piece button>.custom-face {max-width:46px;max-height:46px}
+.pi-event .promotion-grid button span:not(:first-child) {min-width:0;white-space:normal}
 .promotion-grid button>:first-child { width:26px; height:26px; flex:none; }
 .piece-inspector .pi-event .promotion-grid button[aria-pressed=true],.promotion-grid button:hover {
   background:var(--pi-faint,var(--s-soft)); color:var(--s-accent); border-color:currentColor;

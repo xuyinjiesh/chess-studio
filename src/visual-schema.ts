@@ -37,6 +37,7 @@ export type VisualEvent = {
   region?: string;
   type?: string;
   alternatives?: string[];
+  camp?: {depth:number; force:number; optional:boolean};
 };
 // Offsets are relative to the mover. Square boards keep files fixed and
 // reverse ranks for black. Hex boards use side-relative axial coordinates.
@@ -78,7 +79,7 @@ export type Bracket = {
   effect:'flip'|'remove'|'hand'|'convert'; convert?:string;
   optional?:boolean; chain?:boolean;
 };
-export type Drop = {supply:'free'|'hand'; area?:Area; bracket?:Bracket};
+export type Drop = {excludeRanks?:number; uniqueFile?:boolean; noMate?:boolean; supply:'free'|'hand'; area?:Area; bracket?:Bracket};
 export type Forbidden = {side:Side|'both';overline?:boolean;doubleThree?:boolean;doubleFour?:boolean};
 export type Line = {length:number;exact?:boolean;forbidden?:Forbidden};
 export type Score = {order:'more'|'less';types:{type:string;value:number}[];regions:{region:string;value:number}[]};
@@ -105,6 +106,7 @@ export type PieceRule = {
   // Absent on v1 designs that enabled drops by adding stock to a box.
   action?:'move'|'place'|'both'|'fixed';
   drop?:Drop;
+  capturedAs?:string;
   immune?:boolean;
   placement?:Placement;
   zone?:Area;
@@ -180,6 +182,14 @@ export function readSpecial(raw: unknown, types: Set<string>): SpecialMove {
 function readDrop(raw:unknown,types:Set<string>,regions:Set<string>,hex:boolean):Drop {
   if (!object(raw)||!oneOf(raw.supply,'free','hand')) throw new Error('请选择落子来源。');
   const drop:Drop={supply:raw.supply};
+  if(raw.excludeRanks!==undefined){
+    if(!integer(raw.excludeRanks,0,23))throw new Error('禁落行数无效。');
+    drop.excludeRanks=raw.excludeRanks;
+  }
+  for(const k of ['uniqueFile','noMate'] as const) if(raw[k]!==undefined){
+    if(typeof raw[k]!=='boolean')throw new Error('落子限制无效。');
+    drop[k]=raw[k];
+  }
   if (raw.area!==undefined) drop.area=readArea(raw.area,regions);
   if (raw.bracket===undefined) return drop;
   const b=raw.bracket, size=hex?6:8;
@@ -421,6 +431,12 @@ export function validateVisual(raw: unknown, types: Set<string>, regions: Set<st
       if (event.effect === 'promote') {
         if (typeof e.type !== 'string' || !types.has(e.type)) throw new Error('升变需要指定已有棋子类型。');
         event.type = e.type;
+        if(e.camp!==undefined){
+          const c=e.camp;
+          if(e.when!=='move'||!object(c)||!integer(c.depth,1,24)||!integer(c.force,0,c.depth)||typeof c.optional!=='boolean')
+            throw new Error('升变区域设置无效。');
+          event.camp={depth:c.depth,force:c.force,optional:c.optional};
+        }
         if (e.alternatives !== undefined) {
           const ids = e.alternatives;
           if (event.when==='start'||event.when==='death'||!Array.isArray(ids)||!ids.length||
@@ -437,6 +453,10 @@ export function validateVisual(raw: unknown, types: Set<string>, regions: Set<st
     if (rule.action!==undefined) {
       if (!oneOf(rule.action,'move','place','both','fixed')) throw new Error('棋子行动方式无效。');
       extra.action=rule.action;
+    }
+    if(rule.capturedAs!==undefined){
+      if(typeof rule.capturedAs!=='string'||!types.has(rule.capturedAs))throw new Error('请指定已有的入盒棋种。');
+      extra.capturedAs=rule.capturedAs;
     }
     if (rule.immune!==undefined) {
       if (typeof rule.immune!=='boolean') throw new Error('夹击保护设置无效。');

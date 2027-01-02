@@ -382,8 +382,10 @@ export default function visualGame(project, state, boardTopology) {
     return found;
   }
 
+  const rank = c => turn==='white'?c.row:board.rows-1-c.row;
   function matches(event, triggers, piece, from) {
     if (!triggers.includes(event.when)) return false;
+    if (event.camp) return !!from && Math.min(rank(from),rank(piece))<event.camp.depth;
     if (event.when !== 'enter') return true;
     const area = regions.find(r => r.id === event.region);
     return area?.cells.some(c => key(c) === key(piece)) &&
@@ -401,18 +403,21 @@ export default function visualGame(project, state, boardTopology) {
 
   function choices(move,type,target) {
     const events = rules[type].events;
-    if (!events.some(e=>e.alternatives)) return [];
+    if (!events.some(e=>e.alternatives||e.camp?.optional)) return [];
     const triggers = moveTriggers(move,type,target?.victim,target?.special);
     let last;
     for (const e of events)
       if (e.effect==='promote' && matches(e,triggers,move.to,move.from)) last=e;
-    return last?.alternatives ? [last.type,...last.alternatives] : [];
+    if (!last) return [];
+    const options=[last.type,...(last.alternatives||[])];
+    if (last.camp?.optional && rank(move.to)>=last.camp.force && !options.includes(type)) options.push(type);
+    return options.length>1 ? options : [];
   }
 
   function promotionOptions(move) {
     if (move.action==='recall') return [];
     const source=move.from ? occupied.get(key(move.from)) : pieceTypes.find((_,i)=>action(turn,i)===move.action);
-    if (!source || !rules[move.from?source.type:source.id].events.some(e=>e.alternatives)) return [];
+    if (!source || !rules[move.from?source.type:source.id].events.some(e=>e.alternatives||e.camp?.optional)) return [];
     const target=move.from && targets(source,undefined,undefined,'raw').get(key(move.to));
     if (move.from && !target) return [];
     return Array.from(variants(move,source,target),m=>m.visualPromotion).filter(Boolean);
@@ -443,6 +448,9 @@ export default function visualGame(project, state, boardTopology) {
   function placement(to,type) {
     if (!empty(to)) return {error:'请选择空格。'};
     const rule=rules[type], drop=rule.drop, b=drop?.bracket;
+    if (drop?.excludeRanks && rank(to)<drop.excludeRanks) return {error:'对方底线起 '+drop.excludeRanks+' 行禁止落子。'};
+    if (drop?.uniqueFile && pieces.some(p=>p.side===turn&&p.type===type&&p.col===to.col))
+      return {error:'同列已有己方同种棋子。'};
     const zone=rule.action ? drop?.area : zoneFor(rule);
     if (!inArea(zone,turn,to)) return {error:'落点限'+areaLabel(zone)};
     const {hits,ends}=b?lines().bracket(to,b,type):{hits:[],ends:[]};
@@ -575,6 +583,7 @@ export default function visualGame(project, state, boardTopology) {
       if (!matches(event,triggers,piece,from)) continue;
       if (event.effect === 'again' && !(data.extra && side === turn)) data.bonus[side] = true;
       if (event.effect === 'promote' && (!dead || hasHand(side))) {
+        if (event.camp?.optional && selected===piece.type && rank(piece)>=event.camp.force) continue;
         piece.type = event.alternatives?.includes(selected) ? selected : event.type;
         if (dead) returnToHand = true;
       }
@@ -723,11 +732,19 @@ export default function visualGame(project, state, boardTopology) {
     let loser, offense;
     if (policy) {
       const trail=data.trail;
-      const length=cycleLength(trail,match.repeat);
-      if (!length) return;
-      visits=match.repeat;
-      if (policy.warn && cycleLength(trail,match.repeat+1)) visits++;
-      const cycle=trail.slice(-length*(match.repeat-1));
+      let cycle;
+      if (policy.check && !policy.chase && !policy.warn) {
+        // With checking alone, identical positions can recur via different routes.
+        const repeats=trail.filter(step=>step[0]===trail[trail.length-1][0]);
+        const first=repeats[repeats.length-match.repeat];
+        cycle=first?trail.slice(trail.indexOf(first)+1):[];
+      } else {
+        const length=cycleLength(trail,match.repeat);
+        if (!length) return;
+        visits=match.repeat;
+        if (policy.warn && cycleLength(trail,match.repeat+1)) visits++;
+        cycle=trail.slice(-length*(match.repeat-1));
+      }
       const a=perpetual(cycle,'white'), b=perpetual(cycle,'black');
       if (a!==b) {
         loser=a>b?'white':'black';
@@ -953,10 +970,15 @@ export default function visualGame(project, state, boardTopology) {
     if (move.action !== 'recall') fire(mover,triggers,move.from,move.visualPromotion);
     const returned = victim && fire(victim,['death']);
     const captured = victim && !returned && captureToHand && hasHand(turn);
-    if (captured) store({...victim,side:turn});
+    if (captured) store({...victim,type:rules[victim.type].capturedAs||victim.type,side:turn});
     if (protect||threats) {
       const reason=position(turn).danger(turn);
       if (reason) return invalid(reason);
+    }
+    if (drop && rules[type].drop?.noMate && protect && match.mate!==false && pieces.includes(mover)) {
+      const reply=position(other(turn));
+      if (reply.attacked(other(turn)) && reply.legal().next().done)
+        return invalid('禁止直接落子将死对方。');
     }
     if (probe) return {valid:true};
     if (!winner && match.line && move.action!=='recall') {
@@ -989,8 +1011,8 @@ export default function visualGame(project, state, boardTopology) {
     const coord = c => String.fromCharCode(97+c.col) + (board.rows-c.row);
     const text = move.action === 'recall' ? name + ' ' + coord(move.to) + ' 收回棋盒'
       : name + ' ' + (move.from ? coord(move.from) + (victim ? ' × ' : ' → ') : '放置 ') + coord(move.to);
-    const gain = captured ? ' · ' + pieceTypes.find(t=>t.id===victim.type).name + '转入己方棋盒' : '';
-    const promoted = options.length ? ' 升变为' + pieceTypes.find(t=>t.id===mover.type).name : '';
+    const gain = captured ? ' · ' + pieceTypes.find(t=>t.id===(rules[victim.type].capturedAs||victim.type)).name + '转入己方棋盒' : '';
+    const promoted = mover.type!==type ? ' 升变为' + pieceTypes.find(t=>t.id===mover.type).name : options.length?' 不升变':'';
     const special = target?.special ? ' · '+target.special.name : '';
     const impact=placed?.hits.length?' · '+({flip:'翻转',remove:'移除',hand:'收取',convert:'转换'}[rules[type].drop.bracket.effect])+placed.hits.length+' 枚':'';
     const status = data.reason || data.passed || data.warning || (data.check && !winner?'将军':'');

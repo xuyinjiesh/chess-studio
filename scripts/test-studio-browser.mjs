@@ -60,7 +60,10 @@ async function captureAndRedeploy(counter,undoLabel){
 }
 async function loadXiangqi(){
   await button('浏览模板').click();
+  await expect(page.locator('.template-gallery button')).toHaveCount(7);
+  await expect(page.locator('.vr-template')).toHaveCount(0);
   await page.locator('.template-gallery button').filter({hasText:'中国象棋'}).click();
+  await expect.poll(async()=> (await draft()).rules.visual?.match?.pursuit?.check).toBe(true);
   if(await button('关闭提示').isVisible())await button('关闭提示').click();
 }
 async function checkBlocking(){
@@ -380,8 +383,25 @@ try{
   await expect(count).toHaveText('1');
   await button('返回编辑').click();
   await button('浏览模板').click();
+  await page.locator('.template-gallery button').filter({hasText:'日本将棋'}).click();
+  await expect.poll(async()=> (await draft()).rules.visual?.pieces.p?.drop?.uniqueFile).toBe(true);
+  await button('开始试玩').click();
+  await cell(6,2).click();await cell(5,2).click();
+  await expect(count).toHaveText('1');
+  await cell(2,6).click();await cell(3,6).click();
+  await expect(count).toHaveText('2');
+  await cell(7,1).click();await cell(1,7).click();
+  await expect(button('不升变')).toBeVisible();
+  await button('龙马').click();
+  await expect(count).toHaveText('3');
+  await cell(0,6).click();await cell(1,7).click();
+  await expect(count).toHaveText('4');
+  await stack('white').click();await cell(4,4).click();
+  await expect(count).toHaveText('5');
+  await button('返回编辑').click();
+  await button('浏览模板').click();
   await page.locator('.template-gallery button').filter({hasText:'国际象棋'}).click();
-  await expect.poll(async()=> (await draft()).rules.engine).toBe('chess');
+  await expect.poll(async()=> (await draft()).rules.visual?.match?.stuck).toBe('draw');
   await expect(boxes).toHaveCount(0);
   await button('开始试玩').click();
   await expect(boxes).toHaveCount(0);

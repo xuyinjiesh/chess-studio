@@ -160,11 +160,15 @@ function VisualGuide({project,piece,rule,side}:{project:Project;piece:PieceType;
     {action==='fixed'&&<p>固定棋子，不能主动行动。</p>}
     {(action==='place'||action==='both')&&<div className="gr-notes">
       <strong>{rule.drop?.supply==='free'?'直接落子':'从棋盒取用'} · {b&&!b.optional?'必须形成夹击':'空格落子'}</strong>
+      {!!rule.drop?.excludeRanks&&<p>对方底线起 {rule.drop.excludeRanks} 行禁止落子。</p>}
+      {rule.drop?.uniqueFile&&<p>同列不能有己方同种棋子。</p>}
+      {rule.drop?.noMate&&<p>禁止落子直接将死。</p>}
       {rule.drop?.area&&<p>落子限{areaName(project,rule.drop.area)}。</p>}
       {b&&<p>{b.dirs.map(d=>(project.board.pattern==='hex'?'→↗↖←↙↘':'→↗↑↖←↙↓↘')[d]).join(' ')} ·
         每线夹住 {b.min} – {b.max??'∞'} 枚敌方{typeName(project,b.target)||'棋子'}，由己方{typeName(project,b.anchor)||'棋子'}封住。
         {{flip:'翻转为己方',convert:'转为己方'+typeName(project,b.convert),hand:'收入己方棋盒',remove:'移出棋盘'}[b.effect]}{b.chain?'，继续连锁夹击':''}。</p>}
     </div>}
+    {rule.capturedAs&&project.rules.visual?.captureToHand&&<p>被吃后以{typeName(project,rule.capturedAs)}进入对方棋盒。</p>}
     {rule.immune&&<p>不受夹击影响。</p>}
     {moving&&<>
     <RangeView project={project} source={rule.move} icon={iconFor(piece,side)} caption="移动范围" first={first}/>
@@ -188,7 +192,7 @@ function VisualGuide({project,piece,rule,side}:{project:Project;piece:PieceType;
       <SpecialGuide project={project} rule={rule}/>
       </>}
       {rule.events.map((event,i)=><p className="gr-trigger" key={i}><Zap size={14}/><span>
-        {eventLabels[event.when]}{event.when==='enter'?'「'+project.regions.find(r=>r.id===event.region)?.name+'」':''} → {effectLabels[event.effect]}{typeName(project,event.type)}{event.alternatives?.map(id=>' / '+typeName(project,id)).join('')}{event.alternatives?'（任选其一）':''}
+        {eventLabels[event.when]}{event.camp&&('（起点或终点在敌阵 '+event.camp.depth+' 行内'+(event.camp.optional?'，可不升变'+(event.camp.force?'，最后 '+event.camp.force+' 行强制':''):'')+'）')}{event.when==='enter'?'「'+project.regions.find(r=>r.id===event.region)?.name+'」':''} → {effectLabels[event.effect]}{typeName(project,event.type)}{event.alternatives?.map(id=>' / '+typeName(project,id)).join('')}{event.alternatives?'（任选其一）':''}
         {event.when==='death'&&event.effect==='promote'?'并返回手牌':''}
         {returnsToHand(event)&&!hand?'（未开启棋盒）':''}
       </span></p>)}

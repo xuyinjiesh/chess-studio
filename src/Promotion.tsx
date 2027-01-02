@@ -26,7 +26,7 @@ export function Promotion({project,state,move,onClose,onSelect}:{
           onSelect(project.rules.visual ? {...move,visualPromotion:id} : {...move,promotion:chessTargets.find(p=>p===id)});
         }}>
           <PieceIcon type={id} side={t?.neutral?'neutral':state.turn} shape={t?.shape} costume={t?.costume} symbol={t&&pieceSymbol(t,state.turn)}/>
-          <span>{t?.name||id}</span>
+          <span>{move.from && state.pieces.some(p=>sameCell(p,move.from!)&&p.type===id)?'不升变':t?.name||id}</span>
         </button>;
       })}
     </div>

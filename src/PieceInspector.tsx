@@ -10,7 +10,7 @@ import { pieceBoxSides, returnsToHand } from './piece-box';
 import { CostumeEditor } from './CostumeEditor';
 import { coord, pieceSymbol, sideLabel, type PieceType, type Project, type Side } from './model';
 import { ENGINE_NAMES } from './templates';
-import { PlaceRules } from './PlaceRules';
+import { Count, PlaceRules } from './PlaceRules';
 import { actionFor, asVisual, defaultRule, movementTemplate, type MovementTemplateId, type PieceRule, type VisualEvent } from './visual';
 import { AreaRules } from './AreaRules';
 import { SpecialMoves } from './SpecialMoves';
@@ -68,6 +68,7 @@ function TriggerEditor({events,type,project,onChange,action}:{
         if(e.effect==='promote') e.type ??= promotionTargets[0]?.id;
         else delete e.type;
         if(e.effect!=='promote'||e.when==='start'||e.when==='death'||!e.alternatives?.length) delete e.alternatives;
+        if(e.when!=='move'||e.effect!=='promote') delete e.camp;
         onChange(events.map((old,j)=>j===i?e:old));
       };
       return <div key={i} className="pi-event">
@@ -94,7 +95,17 @@ function TriggerEditor({events,type,project,onChange,action}:{
           </option>)}
         </select></label>
         {event.effect==='promote'&&<>
-          <p className="pi-note">升变目标 · {automatic?'此触发时机仅支持自动升变':selected.length>1?'玩家从 '+selected.length+' 种中选一':'单选自动升变，多选由玩家决定'}</p>
+          {event.when==='move'&&<>
+            <label className="pi-check"><input type="checkbox" checked={!!event.camp} onChange={e=>change({camp:e.target.checked?{depth:3,force:0,optional:true}:undefined})}/>起点或终点在敌阵时升变</label>
+            {event.camp&&<div className="vr-options">
+              <label>敌阵从对方底线起 <Count label="敌阵行数" min={1} max={project.board.rows} value={event.camp.depth}
+                onChange={depth=>change({camp:{...event.camp!,depth,force:Math.min(depth,event.camp!.force)}})}/> 行</label>
+              <label><input type="checkbox" checked={event.camp.optional} onChange={e=>change({camp:{...event.camp!,optional:e.target.checked}})}/>允许不升变</label>
+              {event.camp.optional&&<label>最后 <Count label="强制升变行数" min={0} max={event.camp.depth} value={event.camp.force}
+                onChange={force=>change({camp:{...event.camp!,force}})}/> 行必须升变</label>}
+            </div>}
+          </>}
+          <p className="pi-note">升变目标 · {event.camp?.optional?'玩家可选择不升变，强制行除外':automatic?'此触发时机仅支持自动升变':selected.length>1?'玩家从 '+selected.length+' 种中选一':'单选自动升变，多选由玩家决定'}</p>
           <div className="promotion-grid" role="group" aria-label="升变目标">
             {project.pieceTypes.filter(t=>t.id!==type||selected.includes(t.id)).map(t=>{
               const active=selected.includes(t.id);
@@ -187,6 +198,7 @@ function PieceEditor({project,type,side,dropCount,blocked,update,onAI,onPlace,on
     else update(next);
   };
   const icon = <PieceIcon costume={piece.costume} type={type} side={piece.neutral?'neutral':side} shape={piece.shape} symbol={pieceSymbol(piece,side)}/>;
+  const placement=placing&&<PlaceRules rule={rule} project={project} icon={icon} save={drop=>updateRule({action,drop})} boxes={onHandSettings} match={onMatch}/>;
   const firstStep=!hex&&rule.move.dirs.includes(2)&&rule.doubleStep&&!rule.move.skip?.some(c=>c.row===-2&&!c.col);
   const count = project.pieces.filter(p=>p.type===type).length;
   return <div className="piece-inspector" style={{'--piece-white':project.ui.sideColors?.white,'--piece-black':project.ui.sideColors?.black} as CSSProperties}>
@@ -208,7 +220,10 @@ function PieceEditor({project,type,side,dropCount,blocked,update,onAI,onPlace,on
       updateRule({action:next,...((next==='place'||next==='both')&&!rule.drop?{drop:{supply:placing?'hand':'free',area:rule.zone}}:{})});
     }}><option value="move">走子</option><option value="place">落子</option><option value="both">走子与落子</option><option value="fixed">固定</option></select></label>
     {(moving||placing)&&<BlockedList project={project} blocked={blocked}/>}
-    {placing&&<PlaceRules rule={rule} project={project} icon={icon} save={drop=>updateRule({action,drop})} boxes={onHandSettings} match={onMatch}/>}
+    {action==='both'&&rule.drop?.supply==='hand'?<details className="vr-fold" key={type}>
+      <summary>棋盒打入<small>{[rule.drop.excludeRanks&&'禁落 '+rule.drop.excludeRanks+' 行',rule.drop.uniqueFile&&'同列',rule.drop.noMate&&'禁将死'].filter(Boolean).join(' · ')||'落子规则'}</small><ChevronRight size={14}/></summary>
+      {placement}
+    </details>:placement}
     {dropCount===0&&<p className="pi-notice">当前阵营没有合法落点，请检查布局、落子条件和棋子来源。</p>}
     {action==='fixed'&&<p className="pi-notice">仅参与布局和被动触发，不能主动走子或落子。</p>}
     {(rule.immune||project.pieceTypes.length>1&&Object.values(visual?.pieces||{}).some(r=>r.drop?.bracket))&&
@@ -264,6 +279,10 @@ function PieceEditor({project,type,side,dropCount,blocked,update,onAI,onPlace,on
     <SpecialMoves project={project} type={type} icon={icon} moves={rule.specials||[]}
       save={specials=>{onPreview('legal');updateRule({specials});}}/>
     </>}
+    {visual?.captureToHand&&<label className="pi-line">被吃后入盒<select value={rule.capturedAs||''} onChange={e=>updateRule({capturedAs:e.target.value||undefined})}>
+      <option value="">保留原棋种</option>
+      {project.pieceTypes.filter(t=>t.id!==type&&!t.neutral).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+    </select></label>}
     <TriggerEditor action={action} events={rule.events} type={type} project={project} onChange={events=>updateRule({events})}/>
     {pending&&<Modal title="切换到可视化规则？" onClose={()=>setPending(undefined)}>
       <div className="modal-body">

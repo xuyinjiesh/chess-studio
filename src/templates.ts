@@ -1,3 +1,4 @@
+import { shogiTemplate } from './shogi.ts';
 import type { Project, Piece } from './model';
 export const CUSTOM_CODE = `// 可使用 state、move、project，坐标从 0 开始。
 // 返回 { valid, pieces, turn, winner?, data?, message? }。
@@ -88,7 +89,8 @@ for (const side of ['white','black'] as const) {
   for(const col of [0,2,4,6,8])xiangqi.pieces.push({id:`${side}-soldier-${col}`,type:'p',side,row:side==='white'?6:3,col});
 }
 // Keep legacy template indices stable for saved code and tests.
-export const TEMPLATES = [chess,gomoku,reversi,tic,blank,xiangqi];
-export const CLASSIC_TEMPLATES = [chess,xiangqi,gomoku,reversi,tic];
-export const TEMPLATE_TAGS:Record<string,string> = {chess:'策略 · 双人',xiangqi:'楚河汉界 · 双人',gomoku:'连珠 · 双人',reversi:'翻转 · 双人',tic:'轻量 · 双人',blank:'自由创作'};
+export const shogi=shogiTemplate(base('shogi','日本将棋','升变、收取持驹，再将它打入战局。'));
+export const TEMPLATES = [chess,gomoku,reversi,tic,blank,xiangqi,shogi];
+export const CLASSIC_TEMPLATES = [chess,xiangqi,shogi,gomoku,reversi,tic];
+export const TEMPLATE_TAGS:Record<string,string> = {shogi:'持驹 · 双人',chess:'策略 · 双人',xiangqi:'楚河汉界 · 双人',gomoku:'连珠 · 双人',reversi:'翻转 · 双人',tic:'轻量 · 双人',blank:'自由创作'};
 export const ENGINE_NAMES = {chess:'国际象棋',xiangqi:'中国象棋',gomoku:'连珠规则',reversi:'黑白棋',custom:'自定义 JavaScript'};
