@@ -11,7 +11,8 @@ import { encodePosition, savedGame } from './gallery-session';
 import './gallery-discovery.css';
 import './gallery-pagination.css';
 
-type Actions = { onCopy:(project:Project,type?:string)=>void; onOnline:(project:Project)=>void };
+import type {GalleryPosition} from './gallery-display';
+type Actions = { onCopy:(project:Project,type?:string)=>void; onOnline:(position:GalleryPosition)=>void };
 const back=<a href={galleryHash()} className="gallery-back"><ArrowLeft size={16}/>返回广场</a>;
 
 export function GalleryPage({route,onCopy,onOnline}:Actions & {route:Extract<GalleryRoute,{page:'gallery'}>}) {

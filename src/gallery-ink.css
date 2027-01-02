@@ -151,8 +151,6 @@ html [data-gallery-ink] :is(button.primary,.gallery-bookmark[aria-pressed=true],
   [data-gallery-ink] .gallery-play-board .board-legend {font-size:13px}
   [data-gallery-ink] .gallery-player .match-content .gallery-step-count strong {font-weight:700}
   [data-gallery-ink] .gallery-page .gallery-player .gallery-play-info {padding-inline:10px}
-  [data-gallery-ink] .gallery-player .match-content .session-send {gap:8px}
-  [data-gallery-ink] .gallery-player .match-content .session-send .button {font-size:14px}
   [data-gallery-ink] .gallery-fit .piece-box header strong {font-size:14px}
   [data-gallery-ink] .gallery-fit .hand-table[data-reserves] .piece-box header {gap:5px}
   [data-gallery-ink] .gallery-fit .hand-table[data-reserves] .piece-box header strong {font-size:12px}

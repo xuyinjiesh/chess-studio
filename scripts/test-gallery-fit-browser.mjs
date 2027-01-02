@@ -56,7 +56,7 @@ try{
     await expect(page.locator('.gallery-player [role=grid]')).not.toHaveAttribute('aria-busy','true');
     await check(id);
     if(id==='onitama'||id==='sansi'){
-      for(const name of ['规则','图鉴','更多','对局']){
+      for(const name of ['规则','图鉴','对局']){
         await page.locator('.match-tabs').getByRole('button',{name,exact:true}).click();
         if(name!=='对局')await check(id+' '+name);
       }

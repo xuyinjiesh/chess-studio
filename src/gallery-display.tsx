@@ -1,6 +1,7 @@
 import { createContext, useState, type ReactNode } from 'react';
 
-export const GalleryDisplay = createContext<{ink:boolean;playerTools:ReactNode}>({ink:false,playerTools:null});
+export type GalleryPosition = Pick<import('./network').Snapshot, 'project' | 'state' | 'free'>;
+export const GalleryDisplay = createContext<{roomOpen?:boolean;ink:boolean;playerTools:ReactNode}>({ink:false,playerTools:null});
 
 function usePreference(key:string) {
   const [enabled,setEnabled]=useState(()=>{

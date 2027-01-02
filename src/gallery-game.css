@@ -28,13 +28,14 @@
 }
 .gallery-player-top .session-buttons {gap:6px;flex:none}
 .gallery-player-top .gallery-bookmark {position:static;box-shadow:none}
-.studio :is(.panel-toggle,.match-editor),
 .studio .gallery-player-top :is(button,.theme-picker) {
   display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;
   height:36px;min-width:36px;min-height:0;padding:0 9px;border-radius:7px;
   background:none;border:1px solid transparent;color:var(--s-ink);font-weight:500;
   font-family:inherit;font-size:13px;white-space:nowrap;
 }
+.studio .gallery-player-top .bot-entry[data-active=true] {border-color:currentColor}
+.studio .gallery-player-top :is(.room-entry,.bot-entry) {color:var(--s-accent);background:var(--s-tint);font-weight:600}
 .studio .gallery-player-top .panel-toggle {border-color:var(--line);color:var(--s-accent)}
 .studio .gallery-player-top :is(button:enabled,.theme-picker):hover {background:var(--s-soft)}
 .studio .gallery-player-top button:disabled {opacity:.42;cursor:default}
@@ -136,11 +137,9 @@
 .match-more {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .match-more section {padding-top:12px;border-top:1px solid var(--line)}
 .match-more section a {display:block;color:var(--s-accent);margin-top:8px}
-.match-content .session-send {display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.match-content .session-send .button {padding:6px 4px;min-height:34px;white-space:nowrap}
 .match-content .session-meta {margin:8px 0}
 .match-content .session-timeline {margin:6px 0}
-.match-content .gallery-moves {max-height:none}
+.match-content .gallery-moves {max-height:none;margin-top:10px}
 .gallery-player .gallery-play-info .match-content .custom-rule-panel {font-size:12px;line-height:1.6}
 
 @media(max-width:1220px) {
@@ -154,10 +153,9 @@
 @media(max-width:980px) {
   .gallery-page .gallery-player .gallery-player-layout {--dock:clamp(230px,var(--dock-width,265px),42vw);--grip:15px}
   .gallery-page .gallery-player .gallery-play-info {padding:0 6px 0 2px}
-  .gallery-player-top .gallery-back span,.studio .gallery-player-top .match-editor {display:none}
+  .gallery-player-top .gallery-back span {display:none}
   .gallery-player-top h1 {font-size:15px;padding-left:0;border:0}
   .gallery-page .gallery-player-top {padding:5px 10px;gap:5px}
-  .match-content .session-send .button {font-size:11px}
   .gallery-player-top .session-buttons {gap:0}
   .studio .gallery-player-top .gallery-play-toolbar button {padding:0 6px;font-size:12px}
   .gallery-player-top .gallery-turn:has(.session-target){flex-direction:column;gap:0}
@@ -173,7 +171,6 @@
   .gallery-player-top .gallery-turn::before {display:none}
   .match-tabs button {padding:5px 0;font-size:12px}
   .match-content {padding:4px 0}
-  .match-content .session-send {grid-template-columns:1fr}
   .gallery-player .gallery-play-info .match-content .custom-rule-panel {font-size:11px;padding:4px}
 }
 @media(orientation:portrait) {
@@ -217,8 +214,11 @@
   .studio .gallery-player-top .gallery-play-toolbar button:not(:has(svg)),.studio .gallery-player-top .gallery-play-toolbar button.primary {font-size:11px}
   .gallery-page .gallery-player .gallery-player-layout {--grip:12px}
 }
-@media(max-width:370px) {
-  .studio .gallery-player-top .session-buttons button {padding:0 4px;min-width:31px}
+@media(min-width:480px) and (max-width:540px), (min-width:1100px) and (max-width:1220px) {
+  .studio .gallery-player-top :is(.room-entry,.bot-entry) > span {display:inline}
+}
+@media(max-width:440px) {
+  .studio .gallery-player-top .session-buttons :is(button,.theme-picker) {padding:0 4px;min-width:30px}
   .gallery-page .gallery-player .gallery-player-top {padding:2px 4px;gap:0 3px}
 }
 .gallery-page .gallery-player.panel-closed .gallery-player-layout {
@@ -235,7 +235,7 @@
   }
   .gallery-player .match-content .custom-rule-panel {grid-area:prompt;align-self:start}
   .match-content .session-meta {grid-area:meta;margin:0}
-  .match-content .session-send,.match-content .bot-status,.match-content .session-note {grid-area:actions;align-self:start}
+  .match-content .session-note {grid-area:actions;align-self:start}
   .match-content .session-timeline {grid-area:timeline;margin-block:3px}
   .match-content .gallery-moves {grid-area:moves;margin:0}
 }

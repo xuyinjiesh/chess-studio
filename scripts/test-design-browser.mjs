@@ -125,7 +125,10 @@ try{
   await click('退出自由模式');
   await page.goto(server.resolvedUrls.local[0]+'#/gallery/mini-eternal/v1');
   await btn('自由模式').click();
-  await expect(btn('分享局面')).toBeDisabled();
+  await btn('分享').click();
+  await expect(page.getByLabel('作品分享链接')).toBeVisible();
+  await expect(page.getByLabel('局面分享链接')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.setViewportSize({width:320,height:790});
   await snap('gallery-free-mobile');
   await expect(btn('退出自由模式')).toBeVisible();

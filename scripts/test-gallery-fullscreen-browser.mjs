@@ -152,7 +152,13 @@ try {
   await expect(page.getByRole('dialog')).toBeInViewport();
   await page.getByLabel('电脑难度').selectOption('easy');
   await page.getByRole('button', { name: '开始新的人机对局' }).click();
-  await expect(page.locator('.bot-status')).toBeVisible(); await fits();
+  await expect(panel.locator('.bot-status,.session-send')).toHaveCount(0);
+  await button('人机对弈管理').click();
+  await expect(page.locator('.bot-status')).toBeVisible();
+  await button('暂停电脑').click();
+  await button('人机对弈管理').click();
+  await button('继续 / 重试').click();
+  await fits();
   await cell(4, 4).click(); await expect(count).toHaveText('2');
   await button('收起面板').click(); await expect(count).toHaveText('2');
   assert.equal(await page.evaluate(() => localStorage.getItem('qijing-project-v1')), draft);

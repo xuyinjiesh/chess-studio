@@ -123,7 +123,7 @@ try {
   await button('开始人机对弈').click();
   await page.getByLabel('电脑难度').selectOption('easy');
   await button('开始新的人机对局').click();
-  await expect(page.locator('.bot-status')).toBeVisible();
+  await expect(button('人机对弈管理')).toBeVisible();
   await grid.locator('[data-row="4"][data-col="4"]').click();
   await expect(count).toHaveText('2');
   assert.ok((await page.reload()).fromServiceWorker());

@@ -2,7 +2,7 @@ import { AppInstall } from './AppInstall';
 import { GalleryDisplay, useGalleryInk } from './gallery-display';
 import {freeStep,saveFree,startFree,type FreePosition,type FreeAction} from './free-play';
 import {useFreeTable} from './DesignDesk';
-import {Hand, BookOpen, PencilLine} from 'lucide-react';
+import {Hand, BookOpen} from 'lucide-react';
 import { useTableFit } from './useTableFit';
 import {Toolbox,categories} from './Toolbox';
 import {Assistant} from './Assistant';
@@ -33,6 +33,8 @@ import { chooseBotMove } from './bot';
 import { BotSetup, BotStatus, botControlsSide, type BotOptions } from './BotControls';
 import { navigateGameHistory } from './bot-history';
 import type { SearchResult } from './bot-search';
+import {QRCodeSVG} from 'qrcode.react';
+import type {GalleryPosition} from './gallery-display';
 import { Room, type NetworkConfig, type RoomInfo, type Snapshot } from './network';
 import { useTheme, type ThemeMode, themeAccent, shortcutFor, isTypingTarget, SHORTCUTS, useBoardFit } from './interactions';
 
@@ -63,7 +65,9 @@ export default function App(){
   const inGallery=galleryRoute.page==='gallery';
   // Online rooms own their game. The draft, local play and both undo stacks stay untouched.
   const [draft,setProject]=useState<Project>(loadProject);
-  const [galleryRoomProject,setGalleryRoomProject]=useState<Project>();
+  const [galleryPosition,setGalleryPosition]=useState<GalleryPosition>();
+  const galleryRoomProject=galleryPosition?.project;
+  const [fromCurrent,setFromCurrent]=useState(true);
   const [online,setOnline]=useState<{project:Project;state:GameState;returnHash:string;free?:FreePosition;startedFree?:boolean}>();
   const project=online?.project??draft;
   const [library,setLibrary]=useState<Project[]>([]);
@@ -119,7 +123,7 @@ export default function App(){
   useEffect(listenForBoardAudio,[]);
   useEffect(()=>{const handle=()=>{
     if(roomRef.current&&!current.current.room)roomRef.current.close();
-    setGalleryRoomProject(undefined);
+    setGalleryPosition(undefined);
     setGalleryRoute(parseGalleryHash(location.hash));
   };window.addEventListener('hashchange',handle);return()=>window.removeEventListener('hashchange',handle);},[]);
   useEffect(()=>{if(inGallery){if(!current.current.room){cancelBot();setBotPaused(true);}setDialog(null);setPromotion(null);setFocused(false);setProjectMenuOpen(false);setNotification('');}},[inGallery]);
@@ -461,15 +465,18 @@ export default function App(){
       toast('棋局已重置。');
     }catch(error){toast((error as Error).message);}
   }
-  function openGalleryRoom(source:Project){
-    if(room||joining){toast('请先离开联机房间，再打开其他作品。');return;}
-    setGalleryRoomProject(source);
+  function openGalleryRoom(source:GalleryPosition){
+    if(room){openEditor('room');return;}
+    if(joining)return;
+    setGalleryPosition(clone(source));
+    setFromCurrent(!!source.free || !source.state.winner);
+    setCreateFree(false);
     setNetworkError('');
     setDialog('room');
   }
   function closeRoomDialog(){
     if(joining)roomRef.current?.close();
-    if(!room){setGalleryRoomProject(undefined);setRoomCode('');}
+    if(!room){setGalleryPosition(undefined);setRoomCode('');}
     setDialog(null);
   }
   function leaveRoom(){
@@ -544,16 +551,17 @@ export default function App(){
     try{
       if(!join){
         const hostProject=validateProject(source);
-        const setup=localFree&&!galleryRoomProject?localFree:createFree?startFree(hostProject):undefined;
+        const position=fromCurrent?galleryPosition:undefined;
+        const setup=position?.free ?? (!galleryRoomProject && localFree ? localFree : !position && createFree ? startFree(hostProject) : undefined);
         first={project:hostProject,revision:0,free:setup,state:setup
           ?{pieces:setup.pieces,history:[],turn:hostProject.rules.firstTurn,winner:null,data:{}}
-          :initialState(hostProject)};
+          :position?.state ?? initialState(hostProject)};
       }
       await connection.open(join?roomCode:undefined);
       if(!first||!roster||roomRef.current!==connection)throw new Error('尚未收到有效棋局，请重试。');
       active=true;
       if(returnHash)showRoomRoute('');
-      setGalleryRoomProject(undefined);
+      setGalleryPosition(undefined);
       current.current={...current.current,...first,playing:true,room:roster};
       roomStack.current={initial:first.free,past:[],future:[]};setCreateFree(false);
       setOnline({project:first.project,state:first.state,free:first.free,startedFree:!join&&!!first.free,returnHash});
@@ -619,10 +627,15 @@ export default function App(){
             {galleryTheme&&<option value="ink">墨水屏模式</option>}
           </select>
         </div>;
-  const playerTools=<>
-    <button className="match-editor" aria-label={online?'返回联机':'编辑器'} title={online?'返回联机':'编辑器'} onClick={()=>openEditor()}><PencilLine size={17}/></button>
-    {themePicker}
-  </>;
+  const invite=new URL(location.origin+location.pathname);
+  if(room){
+    invite.searchParams.set('room',room.code);
+    if(online?.returnHash)invite.hash=online.returnHash.split('?')[0];
+    if(room.mode==='server'){
+      invite.searchParams.set('mode','server');
+      invite.searchParams.set('server',network.server);
+    }
+  }
   return <div data-gallery-ink={inkActive||undefined} className={`app studio ${galleryMatch?'gallery-match':''} ${usesRedSide(project)?'red-side':''} ${!inGallery&&match?'is-playing':''} ${focused&&!inGallery?'focus-mode':''}`} style={{'--accent':themeAccent(project.ui.accent,theme)} as CSSProperties}>
     {!(galleryRoute.page==='gallery'&&galleryRoute.id)&&<header className="app-header">
       <span className="brand"><span className="brand-icon" aria-hidden="true"><PieceIcon type="n"/></span><span>棋局工坊</span></span>
@@ -661,7 +674,7 @@ export default function App(){
           {!online&&<button className="button primary" onClick={start} title={free?'结束自由模式，返回编辑':'切换编辑 / 试玩 · Space'}>{match?<Square size={14}/>:<Play size={15}/>}<span>{match?'返回编辑':'开始试玩'}</span></button>}
         </div>}
     </header>}
-    {galleryRoute.page==='gallery'?<Suspense fallback={<main className="gallery-page gallery-empty" role="status">正在打开作品广场…</main>}><GalleryDisplay.Provider value={{ink,playerTools}}><GalleryPage route={galleryRoute} onCopy={copyGalleryProject} onOnline={openGalleryRoom}/></GalleryDisplay.Provider></Suspense>:<main className={free?'workspace free-table':'workspace'}>
+    {galleryRoute.page==='gallery'?<Suspense fallback={<main className="gallery-page gallery-empty" role="status">正在打开作品广场…</main>}><GalleryDisplay.Provider value={{ink,playerTools:themePicker,roomOpen:dialog==='room'}}><GalleryPage route={galleryRoute} onCopy={copyGalleryProject} onOnline={openGalleryRoom}/></GalleryDisplay.Provider></Suspense>:<main className={free?'workspace free-table':'workspace'}>
       <div className="editor-body">
 
         {!match&&<Toolbox project={project} tab={tab} brush={brush} onTab={selectTab} choose={chooseBrush} add={addType} help={()=>setDialog('help')} templates={()=>setDialog('templates')}/>}
@@ -760,7 +773,18 @@ export default function App(){
     {dialog==='publish'&&<Suspense fallback={null}><PublishDialog project={project} currentPieces={playing?state.pieces:undefined} onClose={closeDialog}/></Suspense>}
     {dialog==='bot'&&<BotSetup project={project} options={botOptions} onClose={closeDialog} onStart={beginLocal} onStrategy={canEdit?()=>{setDialog(null);openAI(undefined,true);}:undefined}/>}
     {dialog==='settings'&&<Modal title="连接你的 AI 模型" subtitle="支持兼容 Chat Completions 的云端接口与本地模型服务。" onClose={closeDialog}><div className="modal-body"><label className="field-label">API 地址<input placeholder="https://your-api.example.com/v1" value={aiSettings.endpoint||''} onChange={e=>setAISettings({...aiSettings,endpoint:e.target.value})}/></label><label className="field-label">模型名称<input placeholder="输入服务商提供的模型 ID" value={aiSettings.model||''} onChange={e=>setAISettings({...aiSettings,model:e.target.value})}/></label><label className="field-label">API Key <small>本地无鉴权服务可留空</small><input type="password" autoComplete="off" placeholder="sk-…" value={aiSettings.key} onChange={e=>setAISettings({...aiSettings,key:e.target.value})}/></label><div className="info-note"><ShieldCheck size={18}/><p>请求由浏览器直接发送到你指定的接口；该接口需支持跨域（CORS）。密钥仅保存在当前页面内存中，刷新即清除。当前项目与设计描述会发送给该模型。</p></div><button className="button primary full" onClick={()=>{if(!aiSettings.endpoint||!aiSettings.model){toast('请填写 API 地址和模型名称。');return;}try{localStorage.setItem('qijing-ai-config',JSON.stringify({endpoint:aiSettings.endpoint,model:aiSettings.model}));}catch{/* key is never persisted */}setDialog(null);setPanel('ai');toast('模型配置已更新。');}}><Check size={16}/>保存配置</button></div></Modal>}
-    {dialog==='room'&&<Modal title={room?'一起下盘好棋':galleryRoomProject?galleryRoomProject.name+' · 联机游玩':roomCode?'加入朋友的房间':'联机房间'} subtitle={room?'分享房间码，邀请朋友加入这场对局。':galleryRoomProject?'临时载入作品，离开后返回介绍页。':'联机对局独立运行，保留编辑器中的草稿。'} onClose={closeRoomDialog}><div className="modal-body">{room?<><div className="room-code"><span>房间码</span><strong>{room.code}</strong><button className="icon-button" aria-label="复制房间码" onClick={()=>void copy(room.code)}><Copy size={18}/></button></div><div className="room-transport"><Wifi size={14}/>{room.mode==='p2p'?'WebRTC 点对点连接':'自定义 WebSocket 服务器'}<span>{room.host?'你是房主':sideName(room.side)}</span></div><div className="players-list">{room.players.map((p,i)=><div key={p.id}><span className={`player-avatar ${p.side}`}><Users size={16}/></span><strong>{p.name}</strong><span>{i===0?'房主 · ':''}{sideName(p.side)}</span></div>)}{room.players.length===1&&<div className="waiting-player"><LoaderCircle size={17}/><span>等待朋友加入……</span></div>}</div><button className="button full" onClick={()=>{const url=new URL(location.origin+location.pathname);url.searchParams.set('room',room.code);if(online?.returnHash)url.hash=online.returnHash;if(room.mode==='server'){url.searchParams.set('mode','server');url.searchParams.set('server',network.server);}void copy(url.toString());}}><Copy size={15}/>复制邀请链接</button><p className="muted tiny">房间最多 8 人；房主执{sideName('white')}，首位加入者执{sideName('black')}，其他人观战。房主关闭页面后房间结束。</p><button className="button danger full" onClick={leaveRoom}>离开房间</button></>:<><label className="field-label">你的昵称<input maxLength={20} value={network.name} onChange={e=>setNetwork({...network,name:e.target.value})}/></label><div className="segmented"><button className={network.mode==='p2p'?'active':''} onClick={()=>setNetwork({...network,mode:'p2p'})}><Wifi size={15}/>房主托管</button><button className={network.mode==='server'?'active':''} onClick={()=>setNetwork({...network,mode:'server'})}><Monitor size={15}/>指定服务器</button></div>{network.mode==='server'?<label className="field-label">WebSocket 服务器地址<input value={network.server} placeholder="wss://your-server.example.com" onChange={e=>setNetwork({...network,server:e.target.value})}/><small>使用项目内 server/relay.mjs 启动，生产环境需 WSS。</small></label>:<><p className="muted small">默认通过 PeerJS 公共信令服务建立 WebRTC 连接。部分网络需要自备 TURN 服务，或切换到指定服务器。</p><details className="advanced-settings"><summary>自定义信令 / TURN 服务</summary><label className="field-label">PeerServer 地址<input value={network.signal} placeholder="留空使用公共信令服务" onChange={e=>setNetwork({...network,signal:e.target.value})}/></label><label className="field-label">ICE servers JSON<textarea rows={3} placeholder={'[{"urls":"turn:your-server:3478","username":"user","credential":"…"}]'} value={network.iceServers} onChange={e=>setNetwork({...network,iceServers:e.target.value})}/></label></details></>}{networkError&&<p className="error-box">{networkError}</p>}{(!inGallery||galleryRoomProject)&&<><label className="free-room"><input type="checkbox" checked={!!(localFree&&!galleryRoomProject)||createFree} disabled={joining||!!(localFree&&!galleryRoomProject)} onChange={e=>setCreateFree(e.target.checked)}/>自由模式 · 双方可任意摆棋</label><button className="button primary full" disabled={joining} onClick={()=>void connectRoom()}>{joining?<LoaderCircle className="spin" size={16}/>:<Plus size={17}/>}{galleryRoomProject?'创建房间':'用当前项目创建房间'}</button><div className="or-divider"><span>或加入已有房间</span></div></>}<div className="join-row"><input aria-label="房间码" placeholder="输入房间码" maxLength={12} value={roomCode} onChange={e=>setRoomCode(e.target.value.toUpperCase())}/><button className="button" disabled={joining||roomCode.trim().length<6} onClick={()=>void connectRoom(true)}>加入<ChevronRight size={14}/></button></div>{joining&&<button className="text-button" onClick={()=>roomRef.current?.close()}>取消连接</button>}</>}</div></Modal>}
+    {dialog==='room'&&<Modal title={room?'一起下盘好棋':galleryRoomProject?galleryRoomProject.name+' · 联机游玩':roomCode?'加入朋友的房间':'联机房间'} subtitle={room?'分享房间码，邀请朋友加入这场对局。':galleryRoomProject?'联机对局独立进行，离开后返回作品。':'联机对局独立运行，保留编辑器中的草稿。'} onClose={closeRoomDialog}><div className="modal-body">{room?<><div className="room-code"><span>房间码</span><strong>{room.code}</strong><button className="icon-button" aria-label="复制房间码" onClick={()=>void copy(room.code)}><Copy size={18}/></button></div><div className="room-transport"><Wifi size={14}/>{room.mode==='p2p'?'WebRTC 点对点连接':'自定义 WebSocket 服务器'}<span>{room.host?'你是房主':sideName(room.side)}</span></div><div className="players-list">{room.players.map((p,i)=><div key={p.id}><span className={`player-avatar ${p.side}`}><Users size={16}/></span><strong>{p.name}</strong><span>{i===0?'房主 · ':''}{sideName(p.side)}</span></div>)}{room.players.length===1&&<div className="waiting-player"><LoaderCircle size={17}/><span>等待朋友加入……</span></div>}</div><button className="button full" onClick={()=>void copy(invite.href)}><Copy size={15}/>复制邀请链接</button>
+    {invite.href.length<=2000&&<details className="advanced-settings"><summary>扫码加入房间</summary>
+      <QRCodeSVG value={invite.href} size={192} marginSize={4} title="房间邀请二维码" style={{display:'block',margin:'auto'}}/>
+    </details>}<p className="muted tiny">房间最多 8 人；房主执{sideName('white')}，首位加入者执{sideName('black')}，其他人观战。房主关闭页面后房间结束。</p><button className="button danger full" onClick={leaveRoom}>离开房间</button></>:<><label className="field-label">你的昵称<input maxLength={20} value={network.name} onChange={e=>setNetwork({...network,name:e.target.value})}/></label><div className="segmented"><button className={network.mode==='p2p'?'active':''} onClick={()=>setNetwork({...network,mode:'p2p'})}><Wifi size={15}/>房主托管</button><button className={network.mode==='server'?'active':''} onClick={()=>setNetwork({...network,mode:'server'})}><Monitor size={15}/>指定服务器</button></div>{network.mode==='server'?<label className="field-label">WebSocket 服务器地址<input value={network.server} placeholder="wss://your-server.example.com" onChange={e=>setNetwork({...network,server:e.target.value})}/><small>使用项目内 server/relay.mjs 启动，生产环境需 WSS。</small></label>:<><p className="muted small">默认通过 PeerJS 公共信令服务建立 WebRTC 连接。部分网络需要自备 TURN 服务，或切换到指定服务器。</p><details className="advanced-settings"><summary>自定义信令 / TURN 服务</summary><label className="field-label">PeerServer 地址<input value={network.signal} placeholder="留空使用公共信令服务" onChange={e=>setNetwork({...network,signal:e.target.value})}/></label><label className="field-label">ICE servers JSON<textarea rows={3} placeholder={'[{"urls":"turn:your-server:3478","username":"user","credential":"…"}]'} value={network.iceServers} onChange={e=>setNetwork({...network,iceServers:e.target.value})}/></label></details></>}{networkError&&<p className="error-box">{networkError}</p>}{(!inGallery||galleryRoomProject)&&<>{galleryPosition&&<>
+      <div className="segmented" role="group" aria-label="开局方式">
+        <button disabled={joining} aria-pressed={!fromCurrent} className={!fromCurrent?'active':''} onClick={()=>setFromCurrent(false)}>初始布局</button>
+        <button disabled={joining} aria-pressed={fromCurrent} className={fromCurrent?'active':''} onClick={()=>setFromCurrent(true)}>当前局面</button>
+      </div>
+      {fromCurrent&&<p className="muted small">{galleryPosition.free?'自由模式 · 保留当前摆法和手牌，切回规则模式时重新开局。':
+        '已走 '+galleryPosition.state.history.length+' 步 · '+(galleryPosition.state.winner?'本局已结束，可在房间内重新开始。':sideLabel(galleryPosition.project,galleryPosition.state.turn)+'回合 · 保留棋谱和手牌')}</p>}
+    </>}
+    {(!galleryPosition||!fromCurrent)&&<label className="free-room"><input type="checkbox" checked={!!(localFree&&!galleryRoomProject)||createFree} disabled={joining||!!(localFree&&!galleryRoomProject)} onChange={e=>setCreateFree(e.target.checked)}/>自由模式 · 双方可任意摆棋</label>}<button className="button primary full" disabled={joining} onClick={()=>void connectRoom()}>{joining?<LoaderCircle className="spin" size={16}/>:<Plus size={17}/>}{galleryRoomProject?'创建房间':'用当前项目创建房间'}</button><div className="or-divider"><span>或加入已有房间</span></div></>}<div className="join-row"><input aria-label="房间码" placeholder="输入房间码" maxLength={12} value={roomCode} onChange={e=>setRoomCode(e.target.value.toUpperCase())}/><button className="button" disabled={joining||roomCode.trim().length<6} onClick={()=>void connectRoom(true)}>加入<ChevronRight size={14}/></button></div>{joining&&<button className="text-button" onClick={()=>roomRef.current?.close()}>取消连接</button>}</>}</div></Modal>}
     {dialog==='code'&&<Modal title="用代码，定义每一步。" subtitle={isVisual(project)?"这里从示例脚本开始。应用脚本将替换可视化走法、触发器及手牌配置。":"规则在隔离 Worker 中执行，可读取棋盘、棋子、区域与自定义状态。"} onClose={closeDialog} wide><div className="code-dialog-body"><div className="code-file"><Code2 size={15}/>rules.js<span>JavaScript</span><span className="sandbox-badge"><ShieldCheck size={12}/>隔离沙箱 · 2s 超时</span></div><textarea className="code-editor" spellCheck={false} aria-label="JavaScript 规则代码" value={code} onChange={e=>setCode(e.target.value)} onKeyDown={e=>{if(e.key==='Tab'){e.preventDefault();const input=e.currentTarget,start=input.selectionStart,end=input.selectionEnd;setCode(code.slice(0,start)+'  '+code.slice(end));requestAnimationFrame(()=>{input.selectionStart=input.selectionEnd=start+2;});}}}/><div className="code-help"><code>onMove(state, move, project)</code><span>返回 <code>{'{ valid, pieces, turn, winner?, data?, message? }'}</code></span></div>{codeError&&<p className={codeError.startsWith('✓')?'success-box':'error-box'}>{codeError}</p>}<div className="modal-actions"><button className="button" disabled={codeTesting} onClick={()=>void testCode()}>{codeTesting?<LoaderCircle size={15} className="spin"/>:<Play size={15}/>}运行示例走子</button><button className="button" disabled={codeTesting} onClick={()=>void testBotCode()}><Monitor size={15}/>测试电脑走子</button><button className="button primary" disabled={!canEdit} onClick={()=>{if(code.length>200000){setCodeError('代码不能超过 200,000 字符。');return;}update({...project,ui:{...project.ui,handSides:undefined},rules:{...project.rules,engine:'custom',visual:undefined,code}});setDialog(null);toast('已应用自定义规则，开始试玩即可运行。');}}><Check size={16}/>应用规则</button></div><p className="muted tiny">不提供 DOM、存储或网络访问。示例运行仅验证一次走子；完整行为请在试玩中检查。自定义胜负、回合状态可存入 state.data。人机对弈可在同一代码中添加 getLegalMoves(state, project) 和 evaluate(state, side, project)，由 AI 助手协助生成。</p></div></Modal>}
     {dialog==='templates'&&<Modal title="模板库" subtitle="切换前可将当前项目保存到「我的作品」。" onClose={closeDialog} wide>
       <div className="template-gallery">{[...CLASSIC_TEMPLATES,TEMPLATES[4]].map(t=><button key={t.id} onClick={()=>chooseTemplate(t)}><div><Board mini project={t} pieces={t.pieces}/></div><h3>{t.name}<ArrowUpRight size={16}/></h3><p>{t.description}</p><span>{TEMPLATE_TAGS[t.id]}</span></button>)}</div>

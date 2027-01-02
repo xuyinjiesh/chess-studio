@@ -57,7 +57,6 @@ try {
   await expect(page.locator('.gr-current')).toBeVisible();
   await button('规则').click();
   await expect(page.locator('.gr-description')).toContainText('击退');
-  await button('更多').click();
   await expect(button('下载作品')).toBeVisible();
   await button('对局').click();
   await expect(count).toHaveText('3');
@@ -69,7 +68,7 @@ try {
   await button('从此步继续').click();await ready();
   await cell(0,0).click();await expect(count).toHaveText('3');
   await expect(button('重做')).toBeDisabled();
-  await button('分享局面').click();
+  await button('分享').click();
   const input=page.getByLabel('局面分享链接');
   await expect(input).toHaveValue(/play=[pz]/);
   const link=await input.inputValue();

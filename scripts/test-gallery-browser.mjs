@@ -27,9 +27,10 @@ try {
   await page.getByLabel('筛选作品分类').selectOption(''); await page.getByRole('link',{name:'查看迷你永恒棋'}).click();
   await expect(page.locator('.gallery-player')).toBeVisible(); assert.equal(new URL(page.url()).hash,'#/gallery/mini-eternal/v1');
   await page.reload(); await expect(page.getByRole('heading',{name:'迷你永恒棋',exact:true})).toBeVisible();
-  await tab('更多'); await expect(page.getByRole('link',{name:'迷你永恒棋 · 原规则'})).toHaveAttribute('href',catalog.entries.find(e=>e.id==='mini-eternal').sources[0].url);
+  await tab('规则'); await expect(page.getByRole('link',{name:'迷你永恒棋 · 原规则'})).toHaveAttribute('href',catalog.entries.find(e=>e.id==='mini-eternal').sources[0].url);
   await expect(page.getByLabel('来源与权利说明')).toContainText('公开授权状态尚未核实');
-  await page.getByRole('button',{name:'分享作品'}).click(); await expect(page.getByLabel('作品分享链接')).toHaveValue(url+'#/gallery/mini-eternal/v1');
+  await page.getByRole('button',{name:'分享',exact:true}).click(); await expect(page.getByLabel('作品分享链接')).toHaveValue(url+'#/gallery/mini-eternal/v1');
+  await page.keyboard.press('Escape');
   await screenshot('detail'); assert.equal(await draft(),original);
   console.log('PASS gallery catalog, filters, deep links, attribution and nonexecuting catalog');
 
@@ -61,7 +62,7 @@ try {
   await screenshot('mini-ai'); await expect(page.locator('.gallery-player')).toBeVisible();
   console.log('PASS mini setup, swaps, friendly capture hints, restoration, undo/redo and AI setup/reply');
 
-  await open('shock-chess'); await tab('更多'); await expect(page.getByRole('link',{name:'震棋 · 日出333的视频介绍'})).toHaveAttribute('href','https://www.bilibili.com/video/BV1ch4y1c7Kn/');
+  await open('shock-chess'); await tab('规则'); await expect(page.getByRole('link',{name:'震棋 · 日出333的视频介绍'})).toHaveAttribute('href','https://www.bilibili.com/video/BV1ch4y1c7Kn/');
   await tab('对局'); await expect(panel).toContainText('周围八格');
   await expect(page.locator('[role="grid"].pattern-cells [role="gridcell"]')).toHaveCount(64);
   await cell(4,4).click(); await expect(count).toHaveText('1'); await expect(panel).toBeVisible();
@@ -81,7 +82,7 @@ try {
   await clearGames();await page.unroute('**/gallery/shock-chess/v1/project.json'); await open('shock-chess'); await page.reload();
   console.log('PASS shock pushes both colors, undo/redo, AI reply and four-in-row victory');
 
-  await tab('更多');const downloaded=page.waitForEvent('download'); await page.getByRole('button',{name:'下载作品'}).click(); const designFile=await downloaded; await designFile.saveAs('artifacts/gallery-design.json');
+  const downloaded=page.waitForEvent('download'); await page.getByRole('button',{name:'下载作品'}).click(); const designFile=await downloaded; await designFile.saveAs('artifacts/gallery-design.json');
   const design=JSON.parse(readFileSync('artifacts/gallery-design.json','utf8')); assert.equal(design.rules.engine,'custom'); assert.ok(design.rules.code.includes('BV1ch4y1c7Kn'));
   await page.getByRole('button',{name:'复制到编辑器'}).click(); await expect(page.locator('.project-breadcrumb strong')).toHaveText('震棋 · 副本');
   await expect.poll(async()=>JSON.parse(await draft()).name).toBe('震棋 · 副本'); const copied=JSON.parse(await draft()); assert.notEqual(copied.id,'shock-chess');
@@ -96,7 +97,7 @@ try {
   await page.getByRole('button',{name:'关闭弹窗'}).click();
   console.log('PASS download attribution, copy retaining draft, editor gameplay and release export');
 
-  await open('mini-eternal'); await tab('更多');await page.getByRole('button',{name:'复制到编辑器'}).click();
+  await open('mini-eternal'); await page.getByRole('button',{name:'复制到编辑器'}).click();
   await expect(page.locator('.project-breadcrumb strong')).toHaveText('迷你永恒棋 · 副本');
   await page.getByRole('button',{name:'开始试玩',exact:true}).click(); await expect(panel).toContainText('红方布阵');
   await page.getByRole('button',{name:'确认布阵',exact:true}).click(); await expect(panel).toContainText('蓝方布阵');
@@ -109,7 +110,7 @@ try {
 
   const newest={...catalog.entries.find(e=>e.id==='mini-eternal'),revision:2,instructions:'新版规则'};
   await page.route('**/gallery/index.json',route=>route.fulfill({json:{...catalog,entries:[...catalog.entries,newest]}}));
-  await open('mini-eternal'); await tab('更多');await expect(page.getByLabel('作品版本')).toHaveValue('1'); await expect(page.getByLabel('作品版本').locator('option')).toHaveCount(2); await tab('规则');await expect(page.locator('.gallery-rules')).toContainText('守护者');
+  await open('mini-eternal'); await tab('规则');await expect(page.getByLabel('作品版本')).toHaveValue('1'); await expect(page.getByLabel('作品版本').locator('option')).toHaveCount(2); await expect(page.locator('.gallery-rules')).toContainText('守护者');
   await page.goto(url+'#/gallery/not-found/v1'); await expect(page.getByText('没有找到这个作品版本')).toBeVisible(); await page.unroute('**/gallery/index.json');
   await page.route('**/gallery/index.json',route=>route.fulfill({status:404,body:'missing'})); await page.reload(); await expect(page.getByText('暂时无法打开广场')).toBeVisible();
   await page.unroute('**/gallery/index.json'); await page.getByRole('button',{name:'重新加载',exact:true}).click(); await expect(page.getByText('没有找到这个作品版本')).toBeVisible();
@@ -121,7 +122,7 @@ try {
   await page.getByRole('button',{name:'确认布阵',exact:true}).click(); await expect(panel).toContainText('蓝方布阵'); await page.getByRole('button',{name:'确认布阵',exact:true}).click(); await expect(panel).toContainText('进入对方禁区获胜');
   await fits(); await screenshot('mobile-play'); await page.getByLabel('外观主题').selectOption('dark'); await screenshot('mobile-dark'); await fits();
   await open('shock-chess'); await expect(count).toHaveText('0'); await expect(panel).toBeVisible(); await cell(4,4).click(); await expect(count).toHaveText('1'); await fits(); await screenshot('mobile-shock');
-  await page.setViewportSize({width:1440,height:1000}); await page.getByRole('button',{name:'编辑器',exact:true}).click();
+  await page.setViewportSize({width:1440,height:1000}); await page.getByRole('link',{name:'返回广场'}).click(); await page.getByRole('button',{name:'编辑器',exact:true}).click();
   await page.getByRole('button',{name:'人机对弈',exact:true}).click(); await page.getByLabel('对弈方式').selectOption('watch'); await page.getByLabel('电脑难度').selectOption('hard'); await page.getByRole('button',{name:'开始新的人机对局'}).click();
   await page.getByRole('button',{name:'作品广场',exact:true}).click(); await expect(page.locator('.gallery-card')).toHaveCount(new Set(catalog.entries.map(e=>e.id)).size); await page.waitForTimeout(2500); await expect(page.locator('iframe')).toHaveCount(0);
   await page.getByRole('button',{name:'编辑器',exact:true}).click(); await expect(page.locator('.bot-status')).toContainText('电脑已暂停');

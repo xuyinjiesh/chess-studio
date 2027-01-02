@@ -1,10 +1,10 @@
-import {GalleryDisplay, usePanelCollapsed} from './gallery-display';
+import {type GalleryPosition, GalleryDisplay, usePanelCollapsed} from './gallery-display';
 import {MatchSplitter} from './MatchSplitter';
 import {freeStep,startFree,type FreePosition} from './free-play';
 import {useFreeTable,useSteps} from './DesignDesk';
 import { useTableFit } from './useTableFit';
 import { type CSSProperties, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { X, Hand, ArrowLeft, RotateCcw, Undo2, Redo2, PanelRightClose, PanelRightOpen, PanelBottomOpen, PanelBottomClose, Users, Share2, Pause, ArrowRight, ChevronLeft, ChevronRight, Trophy, Copy, Download, Play } from 'lucide-react';
+import { X, Hand, ArrowLeft, RotateCcw, Undo2, Redo2, PanelRightClose, PanelRightOpen, PanelBottomOpen, PanelBottomClose, PencilLine, Bot, Users, Share2, Pause, ArrowRight, ChevronLeft, ChevronRight, Trophy, Copy, Download, Play } from 'lucide-react';
 import { CustomRulePanel, useCustomPlay } from './custom-play';
 import { Promotion, promotionTargets } from './Promotion';
 import { playBoardSound, playMoveSound } from './board-audio';
@@ -28,12 +28,12 @@ import { challengeFor } from './gallery-discovery';
 import './gallery-session.css';
 import './gallery-game.css';
 
-const panels={game:'对局',rules:'规则',pieces:'图鉴',more:'更多'} as const;
+const panels={game:'对局',rules:'规则',pieces:'图鉴'} as const;
 type Panel=keyof typeof panels;
 
 type PlayerProps = {
   project: Project; initial: GameState; versions: GalleryEntry[]; isFavorite:boolean; toggle:()=>void;
-  onCopy:(project:Project,type?:string)=>void; onOnline:(project:Project)=>void;
+  onCopy:(project:Project,type?:string)=>void; onOnline:(position:GalleryPosition)=>void;
   entry: GalleryEntry; launch: 'new' | 'resume' | 'shared'; shared?: string;
 };
 
@@ -80,7 +80,7 @@ export function GalleryPlayer(props: PlayerProps) {
 
 function Match({ project, entry, game, restored, temporary, limit, versions, isFavorite, toggle, onCopy, onOnline, switchGame }: PlayerProps & Loaded & { switchGame: (load: Loaded) => void }) {
   const start = game.frames[0];
-  const {playerTools}=useContext(GalleryDisplay);
+  const {playerTools,roomOpen}=useContext(GalleryDisplay);
   const [collapsed,setCollapsed]=usePanelCollapsed();
   const [panel,setPanel]=useState<Panel>('game');
   const [inspected,setInspected]=useState<Cell>();
@@ -119,7 +119,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
   const state = replay === undefined ? live : frames[replay];
   const progress = limit ? challengeProgress(start, state, limit) : undefined;
   const [free,setFree]=useState<FreePosition>();
-  const locked = !!free || guideOpen || replay !== undefined || !!progress?.done || !!state.winner;
+  const locked = roomOpen || !!free || guideOpen || replay !== undefined || !!progress?.done || !!state.winner;
   const current = useRef(live), revision = useRef(0), pending = useRef<AbortController | null>(null), search = useRef<AbortController | null>(null);
   useEffect(() => {
     if(pristine.current && live===game.frames[game.cursor] && options===game.options && paused===game.paused)return;
@@ -143,7 +143,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
     } catch { setSaveError('无法读取上局存档。'); }
   }
   const [stats, setStats] = useState<SearchResult | null>(null), [error, setError] = useState('');
-  const [settings, setSettings] = useState(false), [promotion, setPromotion] = useState<Move | null>(null);
+  const [settings, setSettings] = useState<'setup'|'status'|false>(false), [promotion, setPromotion] = useState<Move | null>(null);
   const section = useRef<HTMLElement>(null);
   const playArea = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { section.current?.closest('.gallery-page')?.scrollTo(0, 0); window.scrollTo(0, 0); }, []);
@@ -204,11 +204,11 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
     setAutoReplay(true);
   }
   useEffect(() => {
-    if (!autoReplay || replay === undefined || sharing || custom.pending) return;
+    if (roomOpen || !autoReplay || replay === undefined || sharing || custom.pending) return;
     if (replay >= frames.length - 1) { setAutoReplay(false); return; }
     const timer = setTimeout(() => setReplay(replay + 1), 1000);
     return () => clearTimeout(timer);
-  }, [autoReplay, replay, frames.length, custom.pending, sharing]);
+  }, [roomOpen, autoReplay, replay, frames.length, custom.pending, sharing]);
   function inspect(cell?: Cell) {
     openPanel('pieces',cell);
   }
@@ -258,6 +258,7 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
   const rulePanel = <CustomRulePanel view={custom.view} error={collapsed?'':custom.error} pending={custom.pending} disabled={locked || botControlsSide(options,custom.viewTurn)} onMove={submit} selectedAction={custom.selectedAction} onSelectAction={custom.selectAction}/>;
   const cursor = replay ?? past.current.length;
   const scratch=useSteps<FreePosition>({pieces:[],hands:{}});
+  const openRoom = () => onOnline({project,state,free:free ? scratch.value : undefined});
   const freeUI=useFreeTable({project,controls:free?{
     initial:free,value:scratch.value,replace:scratch.commit,
     send:action=>scratch.commit(freeStep(project,scratch.value,action))
@@ -297,7 +298,15 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
         <BookmarkButton entry={entry} active={isFavorite} toggle={toggle}/>
         {!limit&&<button className="button free-switch" aria-pressed={!!free} aria-label={free?'退出自由模式':'自由模式'}
           title={free?'退出自由模式':'自由模式'} disabled={replay!==undefined} onClick={toggleFree}><Hand size={16}/><span>自由模式</span></button>}
-        <button className="text-button" aria-label="分享局面" disabled={!!free} title={free?'退出自由模式后可分享正式局面':'分享局面与残局挑战'} onClick={() => setSharing('position')}><Share2 size={16}/><span>分享局面</span></button>
+        <button type="button" aria-label="分享" title="分享作品或局面" aria-haspopup="dialog" onClick={() => setSharing('position')}><Share2 size={16}/></button>
+        <button type="button" aria-label="下载作品" title="下载作品" onClick={()=>downloadJson(project,entry.id+'-v'+entry.revision+'.qijing.json')}><Download size={16}/></button>
+        {!limit && <button className="button bot-entry" aria-label={options?'人机对弈管理':'开始人机对弈'} aria-haspopup="dialog"
+          title={free?'退出自由模式后可人机对弈':replay!==undefined?'退出回放后可人机对弈':options?'管理人机对弈':'开始人机对弈'}
+          disabled={!!free || replay!==undefined} data-active={!!options} onClick={()=>setSettings(options?'status':'setup')}>
+          <Bot size={18}/><span>{options&&paused?'已暂停':'人机'}<span>{options&&paused?'':'对弈'}</span></span>
+        </button>}
+        <button className="button room-entry" aria-label="联机房间" title="联机房间" onClick={openRoom}><Users size={17}/><span>联机<span>房间</span></span></button>
+        <button type="button" aria-label="复制到编辑器" title="复制到编辑器" onClick={()=>onCopy(project)}><PencilLine size={17}/></button>
         {playerTools}
         <button className="panel-toggle" aria-label={collapsed?'展开面板':'收起面板'} title={collapsed?'展开面板':'收起面板'}
           onClick={togglePanel} aria-expanded={!collapsed} aria-controls="match-panel">
@@ -332,10 +341,10 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
             onClick={()=>key==='game'&&panel==='game'?setExpanded(!expanded):openPanel(key===panel?'game':key,selected)}>{free&&key==='game'?'自由操作':panels[key]}</button>)}
         </nav>
         <div className="match-content" ref={info}>
-        {panel==='more'?<GameMore {...{entry,project,versions,onCopy}}/>:
-          panel==='rules'||panel==='pieces'?<>
+        {panel==='rules'||panel==='pieces'?<>
             {panel==='rules'&&<p className="match-summary">{entry.summary}</p>}
             <GalleryRules panel={panel} entry={entry} project={project} state={state} selected={inspected} onSelect={setInspected} onCopy={onCopy}/>
+            {panel==='rules'&&<WorkDetails entry={entry} versions={versions}/>}
           </>:<>
         {freeUI?freeUI.tools:<>
         {!collapsed && replay === undefined && rulePanel}
@@ -355,17 +364,10 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
           <input aria-label="棋谱回放" type="range" min={0} max={frames.length - 1} value={cursor} onChange={e => seek(Number(e.target.value))}/>
           <button className="icon-button" onClick={() => seek(cursor+1)} aria-label="下一步" disabled={cursor === frames.length-1}><ChevronRight size={16}/></button>
         </div>}
-        {replay === undefined && (limit ? <>
+        {replay === undefined && limit && <>
           <p className="session-note">电脑应战，每次己方操作计一步。{progress?.done ? '可重新挑战或回放棋谱。' : ''}</p>
           {error && <p className="error-box" role="alert">{error}{paused && <button className="text-button" onClick={() => setPaused(false)}>重试</button>}</p>}
-        </> : options ? <BotStatus options={options} thinking={thinking} paused={paused} error={error} stats={stats} onPause={() => { cancel(); setPaused(p => !p); setError(''); }} onSettings={() => setSettings(true)} onManual={() => { cancel(); setOptions(null); setError(''); }}/> : <>
-          <div className="session-send">
-
-            <button className="button" onClick={() => setSettings(true)}>开始人机对弈</button>
-            <button className="button" onClick={()=>onOnline(project)}><Users size={14}/>联机游玩</button>
-          </div>
-          {error && <p className="error-box" role="alert">{error}</p>}
-        </>)}
+        </>}
         {project.ui.showHistory && <div className="gallery-moves" aria-label="试玩棋谱">
           {start.history.map((move,i) => <div key={'before-' + i} title="分享前的棋谱">
             <span>{i + 1}.</span><span>{sideLabel(project,move.side)}</span><strong>{move.text}</strong>
@@ -384,33 +386,51 @@ function Match({ project, entry, game, restored, temporary, limit, versions, isF
       </aside>
     </div>
 
-    {sharing && <SharePosition entry={entry} state={state} project={project} puzzleByDefault={sharing === 'challenge'} onClose={() => setSharing(undefined)}
+    {sharing && <SharePosition entry={entry} state={state} project={project} workOnly={!!free} puzzleByDefault={sharing === 'challenge'} onClose={() => setSharing(undefined)}
       challenge={n => switchGame({game:freshGame(state, {mode:'human',humanSide:state.turn,difficulty:'normal'}), temporary:true, limit:n})}/>}
-    {settings && <BotSetup project={project} options={options} onClose={() => setSettings(false)} onStart={reset}/>}
+    {settings==='status' && options && <Modal title="人机对弈" onClose={()=>setSettings(false)}>
+      <div className="modal-body">
+        <BotStatus options={options} thinking={thinking} paused={paused} error={error} stats={stats}
+          onPause={()=>{cancel();setPaused(!paused);setError('');setSettings(false);}}
+          onSettings={()=>setSettings('setup')}
+          onManual={()=>{cancel();setOptions(null);setError('');setSettings(false);}}/>
+      </div>
+    </Modal>}
+    {settings==='setup' && <BotSetup project={project} options={options} onClose={() => setSettings(false)} onStart={reset}/>}
     {promotion && <Promotion project={project} state={state} move={promotion} onClose={()=>setPromotion(null)} onSelect={submit}/>}
   </section>;
 }
 
-function SharePosition({entry, project, state, puzzleByDefault, challenge, onClose}: {
-  entry: GalleryEntry; project: Project; state: GameState; puzzleByDefault: boolean; challenge: (limit:number) => void; onClose: () => void;
+function SharePosition({entry, project, state, workOnly, puzzleByDefault, challenge, onClose}: {
+  entry: GalleryEntry; project: Project; state: GameState; workOnly:boolean; puzzleByDefault: boolean; challenge: (limit:number) => void; onClose: () => void;
 }) {
   const [puzzle, setPuzzle] = useState(puzzleByDefault), [steps, setSteps] = useState('3');
   const [link, setLink] = useState(''), [message, setMessage] = useState('');
+  const workLink=galleryShareUrl(location.href,entry);
+  const [workCopied,setWorkCopied]=useState(false);
   const limit = puzzle ? Number(steps) : undefined;
   useEffect(() => {
+    if(workOnly)return;
     let alive = true;
     setLink(''); setMessage('');
     void positionUrl(location.href,entry,state,limit)
       .then(value => { if (alive) setLink(value); })
       .catch(error => { if (alive) setMessage(error.message); });
     return () => { alive = false; };
-  }, [entry, state, limit]);
+  }, [entry, state, limit, workOnly]);
   async function copy() {
     try { await navigator.clipboard.writeText(link); setMessage('链接已复制。'); }
     catch { setMessage('请手动复制上方的完整链接。'); }
   }
-  return <Modal title="分享局面" subtitle={entry.title + ' · 第 ' + state.history.length + ' 步 · v' + entry.revision} onClose={onClose}>
+  return <Modal title="分享" subtitle={entry.title} onClose={onClose}>
     <div className="modal-body session-share">
+      <label className="field-label">作品链接<input readOnly aria-label="作品分享链接" value={workLink} onFocus={event=>event.target.select()}/></label>
+      <button className="button" onClick={async()=>{
+        try{await navigator.clipboard.writeText(workLink);setWorkCopied(true);}
+        catch{setWorkCopied(false);}
+      }}><Copy size={15}/>{workCopied?'作品链接已复制':'复制作品链接'}</button>
+      {workOnly ? <p>退出自由模式后可分享正式局面。</p> : <>
+      <label className="field-label">局面分享</label>
       {!state.winner && <label className="session-check"><input type="checkbox" checked={puzzle} onChange={e => setPuzzle(e.target.checked)}/>创建残局挑战</label>}
       {puzzle ? <>
         <label className="session-limit">{sideLabel(project,state.turn)}需在 <input type="number" aria-label="挑战步数" min={1} max={99} value={steps} onChange={e => setSteps(e.target.value)}/> 步内取胜</label>
@@ -423,13 +443,12 @@ function SharePosition({entry, project, state, puzzleByDefault, challenge, onClo
         {limit !== undefined ? <button className="button" disabled={!link} onClick={() => challenge(limit)}>开始挑战<ArrowRight size={15}/></button> :
           <button className="text-button" onClick={() => downloadJson({game:entry.id,revision:entry.revision,history:state.history},entry.id+'-moves.json')}><Download size={15}/>导出棋谱</button>}
       </div>
+      </>}
     </div>
   </Modal>;
 }
 
-function GameMore({entry,project,versions,onCopy}:Pick<PlayerProps,'entry'|'project'|'versions'|'onCopy'>){
-  const [copied,setCopied]=useState<boolean>();
-  const link=galleryShareUrl(location.href,entry);
+function WorkDetails({entry,versions}:Pick<PlayerProps,'entry'|'versions'>){
   const challenge=challengeFor(entry);
   return <div className="match-more">
     <p>{entry.author} · {entry.publishedAt}</p>
@@ -437,12 +456,6 @@ function GameMore({entry,project,versions,onCopy}:Pick<PlayerProps,'entry'|'proj
       location.hash=galleryHash({id:entry.id,revision:Number(e.target.value)});
     }}>{versions.map((v,i)=><option key={v.revision} value={v.revision}>v{v.revision}{!i?' · 最新':''}</option>)}</select>:<span>v{entry.revision}</span>}
     {challenge&&<a className="button" href={galleryHash(entry)+'?challenge'}><Trophy size={16}/>{challenge.title} · 开始挑战</a>}
-    <button className="button" onClick={()=>onCopy(project)}><Copy size={15}/>{project.rules.visual?'复制并改编':'复制到编辑器'}</button>
-    <button className="button" onClick={async()=>{
-      try{await navigator.clipboard.writeText(link);setCopied(true);}catch{setCopied(false);}
-    }}><Share2 size={15}/>{copied?'已复制':'分享作品'}</button>
-    {copied!==undefined&&<input readOnly aria-label="作品分享链接" value={link} onFocus={e=>e.target.select()}/>}
-    <button className="button" onClick={()=>downloadJson(project,entry.id+'-v'+entry.revision+'.qijing.json')}><Download size={15}/>下载作品</button>
     {(entry.credits||!!entry.sources?.length)&&<section aria-label="来源与权利说明">
       <h3>来源与权利说明</h3>
       {entry.credits&&<p>{entry.credits}</p>}

@@ -40,7 +40,7 @@ try {
   await page.getByRole('button',{name:'作品广场',exact:true}).click();await page.getByLabel('搜索作品').fill('三思棋');
   await expect(page.locator('.gallery-card')).toHaveCount(1);
   assert.equal(page.workers().length,0);await expect(page.locator('iframe')).toHaveCount(0);
-  await page.getByRole('link',{name:'查看三思棋',exact:true}).click();await panel('更多');
+  await page.getByRole('link',{name:'查看三思棋',exact:true}).click();await panel('规则');
   await expect(page.getByRole('link',{name:'三思棋 · 官方众筹与规则'})).toHaveAttribute('href','https://zhongchou.modian.com/item/154700.html');
   await snapshot('detail');await panel('对局');
   await start();await expect(page.locator('[data-zone-id="offer"] .zone-item')).toHaveCount(9);await snapshot('draft');
@@ -93,7 +93,7 @@ try {
   assert.ok(Number(await count.textContent())>2);await expect(page.getByRole('alert')).toHaveCount(0);
   console.log('PASS computer completes all three cards and returns control');
 
-  await page.unroute('**/gallery/sansi/v1/project.json');await open();await panel('更多');
+  await page.unroute('**/gallery/sansi/v1/project.json');await open();
   const download=page.waitForEvent('download');await page.getByRole('button',{name:'下载作品'}).click();await (await download).saveAs('artifacts/sansi-design.json');
   assert.deepEqual(JSON.parse(readFileSync('artifacts/sansi-design.json','utf8')),project);assert.equal(await draft(),original);
   await page.getByRole('button',{name:'复制到编辑器'}).click();await expect(page.locator('.project-breadcrumb strong')).toHaveText('三思棋 · 副本');
