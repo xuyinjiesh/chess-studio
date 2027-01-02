@@ -1,4 +1,6 @@
-import type { GameState, Project } from './model';
+import type { GameState, Project, Side } from './model';
+import { activeStrategy, withStrategy, type BotStrategy } from './bot-strategy';
+import { runBotTask, validateTrial, type BotTask } from './bot-task';
 import { BOT_LIMITS, searchGame, type BotDifficulty, type SearchResult } from './bot-search';
 import { createBoardTopology } from './board-geometry';
 import { customAdapter } from './bot-custom';
@@ -14,24 +16,39 @@ export function validateSearchResult(value: unknown, project: Project): SearchRe
 }
 
 export async function chooseBotMove(project: Project, state: GameState, difficulty: BotDifficulty, signal: AbortSignal): Promise<SearchResult> {
-  const limits = BOT_LIMITS[difficulty];
+  const result = await execute({ project, state, baseline: activeStrategy(project), limits: BOT_LIMITS[difficulty] }, signal);
+  return validateSearchResult(result, project);
+}
+
+export async function trialGame(project: Project, state: GameState, candidate: BotStrategy, side: Side, signal: AbortSignal) {
+  const trial = { candidate, side, maxPlies: 48 };
+  const limits = { timeMs: 100, maxDepth: 2, maxNodes: 160 };
+  const result = await execute({ project, state, baseline: activeStrategy(project), limits, trial }, signal);
+  return validateTrial(result, trial);
+}
+
+function execute(job: BotTask, signal: AbortSignal): Promise<unknown> {
+  const { project, limits, trial } = job;
+  const timeout = limits.timeMs * (trial?.maxPlies ?? 1) + 2000;
   if (project.rules.engine === 'custom') {
     const workerCode = `onmessage = async event => { try {
-      const {project, state, limits} = event.data;
-      const result = await (${searchGame.toString()})((${customAdapter.toString()})(project, (${createBoardTopology.toString()})(project.board)), state, limits);
+      const {project} = event.data;
+      const topology = (${createBoardTopology.toString()})(project.board);
+      const base = (${customAdapter.toString()})(project, topology);
+      const result = await (${runBotTask.toString()})(base, topology, event.data, ${withStrategy.toString()}, ${searchGame.toString()});
       postMessage({result});
     } catch(error) { postMessage({error: String(error.message || error)}); } };`;
-    return validateSearchResult(await runSandbox<unknown>(workerCode, { project, state, limits }, limits.timeMs + 2000, signal), project);
+    return runSandbox<unknown>(workerCode, job, timeout, signal);
   }
   return new Promise((resolve, reject) => {
     if (signal.aborted) { reject(new DOMException('已取消', 'AbortError')); return; }
     const worker = new Worker(new URL('./bot.worker.ts', import.meta.url), { type: 'module' });
     const cleanup = () => { clearTimeout(timer); signal.removeEventListener('abort', abort); worker.terminate(); };
     const abort = () => { cleanup(); reject(new DOMException('已取消', 'AbortError')); };
-    const timer = setTimeout(() => { cleanup(); reject(new Error('电脑思考超时，已停止。可以重试或降低难度。')); }, limits.timeMs + 2000);
-    worker.onmessage = event => { cleanup(); try { if (event.data.error) throw new Error(event.data.error); resolve(validateSearchResult(event.data.result, project)); } catch(error) { reject(error); } };
+    const timer = setTimeout(() => { cleanup(); reject(new Error('电脑思考超时，已停止。可以重试或降低难度。')); }, timeout);
+    worker.onmessage = event => { cleanup(); try { if (event.data.error) throw new Error(event.data.error); resolve(event.data.result); } catch(error) { reject(error); } };
     worker.onerror = event => { cleanup(); reject(new Error(event.message || '无法启动本地 AI 引擎。')); };
     signal.addEventListener('abort', abort, { once: true });
-    worker.postMessage({ project, state, limits });
+    worker.postMessage(job);
   });
 }

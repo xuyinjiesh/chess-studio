@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import {ArrowUpRight,ArrowUp,Check,LoaderCircle,Settings2,ShieldCheck,Sparkles,Square} from 'lucide-react';
+import {ArrowUpRight,ArrowUp,Check,Monitor,LoaderCircle,Settings2,ShieldCheck,Sparkles,Square} from 'lucide-react';
 import {generatePieceRule,generateProject,type AISettings} from './ai';
 import {Board} from './Board';
+import {StrategyPanel} from './StrategyPanel';
 import type {Project} from './model';
 import {asVisual,isVisual} from './visual';
 import type {PieceRule} from './visual-schema';
@@ -22,7 +23,7 @@ function describe(rule:PieceRule,p:Project){
 }
 
 type Plan={base:Project;next:Project;type?:string};
-export function Assistant({project,type,pieceOnly,setPieceOnly,settings,configure,apply,disabled}:{project:Project;type?:string;pieceOnly:boolean;setPieceOnly:(v:boolean)=>void;settings:AISettings;configure:()=>void;apply:(p:Project)=>void;disabled:boolean}){
+export function Assistant({project,type,pieceOnly,setPieceOnly,settings,configure,apply,disabled,strategy,setStrategy,visible}:{strategy:boolean;setStrategy:(on:boolean)=>void;visible:boolean;project:Project;type?:string;pieceOnly:boolean;setPieceOnly:(v:boolean)=>void;settings:AISettings;configure:()=>void;apply:(p:Project)=>void;disabled:boolean}){
   const [prompt,setPrompt]=useState('');
   const [plan,setPlan]=useState<Plan>(),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const abort=useRef<AbortController|null>(null);
@@ -41,7 +42,15 @@ export function Assistant({project,type,pieceOnly,setPieceOnly,settings,configur
     finally{clearTimeout(timer);setBusy(false);}
   }
   return <div className="ai-panel">
-    <div className="assistant-title"><Sparkles size={18}/>AI 创作助手</div>
+    <div className="assistant-modes" role="group" aria-label="AI 助手功能">
+      <button aria-pressed={!strategy} onClick={()=>setStrategy(false)}><Sparkles size={15}/>规则设计</button>
+      <button aria-pressed={strategy} disabled={busy} onClick={()=>setStrategy(true)}><Monitor size={15}/>电脑策略</button>
+    </div>
+    <div hidden={!strategy}>
+      <StrategyPanel project={project} settings={settings} configure={configure} disabled={disabled}
+        apply={apply} visible={visible && strategy}/>
+    </div>
+    <div hidden={strategy}>
     <label className="field-label">协作范围<select disabled={busy} value={piece?'piece':'all'} onChange={e=>{setPieceOnly(e.target.value==='piece');setPlan(undefined);}}>
       {type&&<option value="piece">只改「{project.pieceTypes.find(t=>t.id===type)?.name}」的规则</option>}
       <option value="all">整个项目</option>
@@ -64,5 +73,6 @@ export function Assistant({project,type,pieceOnly,setPieceOnly,settings,configur
       <button className="button full" onClick={()=>setPlan(undefined)}>放弃方案</button>
     </section>:!busy&&<><div className="suggestion-label">试试这样描述</div>
       {examples.map(s=><button className="ai-suggestion" key={s} onClick={()=>setPrompt(s)}>{s}<ArrowUpRight size={15}/></button>)}</>}
+    </div>
   </div>;
 }

@@ -1,0 +1,38 @@
+.studio .assistant-modes {
+  display:flex; gap:3px; background:var(--s-soft); padding:3px; border-radius:9px; margin-bottom:18px;
+}
+.assistant-modes button {
+  display:flex; align-items:center; justify-content:center; gap:6px; flex:1; font-size:13px;
+  min-height:34px; border:0; background:transparent; color:var(--s-muted); border-radius:7px;
+}
+.assistant-modes button[aria-pressed=true] {
+  background:var(--s-panel); color:var(--s-accent); font-weight:600; box-shadow:var(--s-shadow);
+}
+.studio .strategy-panel {display:grid; gap:12px; color:var(--s-ink); font-size:12px; line-height:1.6; overflow-wrap:anywhere}
+.studio .strategy-panel p,.studio .strategy-panel .field-label,.studio .strategy-panel .ai-composer {margin:0}
+.strategy-panel p,.strategy-panel .strategy-line>span,.strategy-weights {color:var(--s-muted)}
+.studio .strategy-panel select {
+  font:inherit; width:auto; min-width:0; padding:5px 7px; background:var(--s-panel); color:var(--s-ink);
+  border:1px solid var(--s-line); border-radius:7px; max-width:100%;
+}
+.studio .strategy-panel .field-label select {width:100%;margin-top:7px;min-height:37px}
+.strategy-line,.strategy-games,.strategy-games>div,.strategy-weights>div {display:flex;align-items:center;gap:7px}
+.strategy-line {flex-wrap:wrap}
+.strategy-line strong {font-weight:600}
+.strategy-line button,.strategy-line select,.strategy-games span,.strategy-weights b {margin-left:auto}
+.strategy-panel .ai-composer .text-button {min-width:0;max-width:65%}
+.studio .strategy-panel .ai-composer textarea {min-height:66px}
+.studio .strategy-panel .ai-composer select {min-width:84px}
+.studio .strategy-panel .ai-composer:focus-within,.studio .strategy-panel select:focus {border-color:var(--s-accent)}
+.strategy-result .button {margin-top:3px}
+.strategy-panel .ai-composer span {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.strategy-panel .text-button {color:var(--s-accent)}
+.strategy-result {display:grid; gap:10px; padding-top:15px; border-top:1px solid var(--s-line)}
+.strategy-result>.text-button {justify-self:center}
+.strategy-games>div {flex:1; background:var(--s-soft); padding:9px; border-radius:7px; flex-wrap:wrap}
+.strategy-games span {color:var(--s-muted);font-size:11px}
+.strategy-weights summary {cursor:pointer;color:var(--s-accent)}
+.strategy-weights>div {padding:5px 0;border-bottom:1px solid var(--s-line)}
+.strategy-weights b {font-variant-numeric:tabular-nums;color:var(--s-ink)}
+.studio .strategy-weights p {margin-top:8px}
+.strategy-panel .error-box {overflow-wrap:anywhere}

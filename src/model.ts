@@ -1,3 +1,4 @@
+import { validateStrategy, type BotStrategy } from './bot-strategy.ts';
 import { drawing, costume, type Costume, type Drawing } from './design.ts';
 import { BOARD_THEMES, type BoardTheme } from './appearance.ts';
 import { validateVisual, type VisualSpec } from './visual-schema.ts';
@@ -9,6 +10,7 @@ export type PieceType = { costume?:Costume; id: string; name: string; symbol: st
 export type Region = { id: string; name: string; color: string; cells: Cell[]; tag: string };
 export interface Project {
   version: 1;
+  botStrategy?: BotStrategy;
   id: string;
   name: string;
   description: string;
@@ -107,6 +109,7 @@ export function validateProject(input: unknown): Project {
   }
   // Reconstruct only known fields. Imported files cannot inject arbitrary UI markup.
   return {
+    ...(p.botStrategy !== undefined ? { botStrategy: validateStrategy(p.botStrategy) } : {}),
     version: 1, id: shortString(p.id) ? p.id : uid(), name: p.name, description: p.description,
     board: {...(b.drawing===undefined?{}:{drawing:drawing(b.drawing,cellValid)}),rows: Number(b.rows), cols: Number(b.cols), pattern: b.pattern as Project['board']['pattern'], light: String(b.light), dark: String(b.dark), coordinates: b.coordinates,...(b.hexLayout!==undefined?{hexLayout:b.hexLayout as Project['board']['hexLayout']} : {}),...(b.theme!==undefined?{theme:b.theme as BoardTheme}:{}),...(holes.length ? {holes} : {})},
     pieceTypes: p.pieceTypes.map(t => ({...(t.costume===undefined?{}:{costume:costume(t.costume)}),id:t.id, name:t.name, symbol:t.symbol, ...(t.blackSymbol !== undefined ? {blackSymbol:t.blackSymbol} : {}), shape:t.shape,...(t.neutral !== undefined ? {neutral:t.neutral} : {})})),
